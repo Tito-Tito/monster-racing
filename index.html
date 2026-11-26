@@ -660,7 +660,8 @@ function openPaddock(R){
 
 // ================= 경주 =================
 // 세로 화면용 경주 캔버스 (논리 크기 400 기준, 실제로는 화면 폭에 맞춰 늘어남)
-const W = 400, TOP = 30, MINI = 34, VIEW_M = 48;
+// 맨 위부터: 거리 표시줄(RULER) → 컷인 띠(CUT_H) → 트랙(TOP부터) → 미니맵
+const W = 400, RULER = 30, CUT_H = 56, TOP = RULER + CUT_H, MINI = 34, VIEW_M = 48, CUT_SEC = 2.5;
 let LANE = 40;
 const TITLE_SEC = 6, GATE_SEC = 6;
 let raf = 0;
@@ -691,7 +692,14 @@ function startRaceView(R){
   const timeScale = (R.D/(avgV*0.955)) / (R.D/16.8);
   let speed = 1, last = performance.now(), pre = 0, hearts = [], cheers = 0, crowd = [], crowdAcc = 0, closeup = null;
   const ann = makeAnnouncer(R, me);
-  ann.onFocus = r => { if (pre >= TITLE_SEC + GATE_SEC && !me.done) closeup = { r, t:0 }; };
+  // 컷인: 최소 3초 간격, 같은 몬스터는 8초 안에 다시 안 띄움
+  const cutSeen = new Map(); let lastCut = -99;
+  ann.onFocus = (r, label) => {
+    if (pre < TITLE_SEC + GATE_SEC || me.done) return;
+    if (ann.real - lastCut < 3 || ann.real - (cutSeen.get(r) ?? -99) < 8) return;
+    lastCut = ann.real; cutSeen.set(r, ann.real);
+    closeup = { r, t:0, label };
+  };
 
   function shout(text, mine){
     const size = mine ? 17 : Math.round(rnd(11, 16));
@@ -747,7 +755,7 @@ function startRaceView(R){
     }
     crowd.forEach(c => { c.x -= c.v * fdt; }); crowd = crowd.filter(c => c.x > -400);
     hearts.forEach(h => { h.y += h.vy*fdt; h.x += h.vx*fdt; h.life -= fdt; }); hearts = hearts.filter(h=>h.life>0);
-    if (closeup){ closeup.t += fdt; if (closeup.t > 2.2) closeup = null; }
+    if (closeup){ closeup.t += fdt; if (closeup.t > CUT_SEC) closeup = null; }
     if (pre < TITLE_SEC) drawTitle(pre / TITLE_SEC);
     else if (pre < TITLE_SEC + GATE_SEC) drawGate((pre - TITLE_SEC) / GATE_SEC);
     else draw();
@@ -844,19 +852,34 @@ function startRaceView(R){
     ctx.textAlign = 'left';
     crowd.forEach(c => { ctx.font = `bold ${c.size}px sans-serif`; ctx.lineWidth = 3; ctx.strokeStyle = '#000a'; ctx.strokeText(c.text, c.x, c.y); ctx.fillStyle = c.color; ctx.fillText(c.text, c.x, c.y); });
     ctx.lineWidth = 1;
-    // 클로즈업 컷 (해설이 언급한 몬스터)
+    // 트랙 바로 위 컷인 띠: 평소엔 선두 정보, 중요한 순간엔 해당 몬스터 컷인 (트랙은 가리지 않음)
     const st = standings(R);
+    const by = RULER, bh = CUT_H, L = st[0];
+    ctx.fillStyle = '#151922'; ctx.fillRect(0, by, W, bh);
+    ctx.fillStyle = '#ffffff14'; ctx.fillRect(0, by + bh - 1, W, 1);
     if (closeup){
-      const r = closeup.r, k = Math.min(1, closeup.t*6, (2.2-closeup.t)*6);
-      const pw = W*0.6, px = W - pw*k, ph = trackH;
-      ctx.fillStyle = '#0e1015ee'; ctx.fillRect(px, TOP, pw, ph);
-      ctx.fillStyle = r.m.isMe ? '#ffcc4d' : '#ffffff44'; ctx.fillRect(px, TOP, 4, ph);
-      const s = Math.min(110, ph - 90), cx = px + pw/2, cy = TOP + ph/2 - 20 + Math.sin(closeup.t*16)*4;
-      ctx.fillStyle = r.m.color; ctx.fillRect(cx - s/2, cy - s/2, s, s);
-      if (r.m.isMe){ ctx.strokeStyle = '#ffcc4d'; ctx.lineWidth = 4; ctx.strokeRect(cx - s/2, cy - s/2, s, s); ctx.lineWidth = 1; }
-      ctx.fillStyle = '#000'; ctx.font = `bold ${Math.round(s*0.4)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText(r.m.no, cx, cy + s*0.14);
-      ctx.fillStyle = r.m.isMe ? '#ffcc4d' : '#fff'; ctx.font = 'bold 17px sans-serif'; ctx.fillText(r.m.name, cx, cy + s/2 + 24);
-      ctx.fillStyle = '#9097a6'; ctx.font = '12px sans-serif'; ctx.fillText(`${st.indexOf(r)+1}번째 · ${STYLES[r.m.style]}`, cx, cy + s/2 + 42);
+      const r = closeup.r, k = clamp(Math.min(closeup.t*6, (CUT_SEC - closeup.t)*6), 0, 1);
+      const ox = (1 - k) * W; // 오른쪽에서 밀려 들어옴
+      ctx.save(); ctx.globalAlpha = k;
+      ctx.fillStyle = r.m.isMe ? '#3a3220' : '#252b3b'; ctx.fillRect(ox + 6, by + 5, W - 12, bh - 10);
+      ctx.fillStyle = r.m.isMe ? '#ffcc4d' : '#ffffff55'; ctx.fillRect(ox + 6, by + 5, 4, bh - 10);
+      const s = bh - 18, sx = ox + 18, sy = by + 9 + Math.sin(closeup.t*16)*1.5;
+      ctx.fillStyle = r.m.color; ctx.fillRect(sx, sy, s, s);
+      if (r.m.isMe){ ctx.strokeStyle = '#ffcc4d'; ctx.lineWidth = 2; ctx.strokeRect(sx, sy, s, s); ctx.lineWidth = 1; }
+      ctx.fillStyle = '#000'; ctx.font = `bold ${Math.round(s*0.5)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText(r.m.no, sx + s/2, sy + s*0.68);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = r.m.isMe ? '#ffcc4d' : '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.fillText(r.m.name, sx + s + 10, by + 25);
+      ctx.fillStyle = '#9097a6'; ctx.font = '12px sans-serif'; ctx.fillText(`${st.indexOf(r)+1}번째 · ${STYLES[r.m.style]}`, sx + s + 10, by + 43);
+      ctx.font = 'bold 14px sans-serif'; const tw = ctx.measureText(closeup.label).width + 16;
+      ctx.fillStyle = '#d93030'; ctx.fillRect(ox + W - 14 - tw, by + bh/2 - 12, tw, 24);
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(closeup.label, ox + W - 14 - tw/2, by + bh/2 + 5);
+      ctx.restore();
+    } else {
+      ctx.textAlign = 'left'; ctx.font = '12px sans-serif'; ctx.fillStyle = '#9097a6'; ctx.fillText('선두', 12, by + bh/2 + 4);
+      ctx.fillStyle = L.m.color; ctx.fillRect(44, by + bh/2 - 8, 16, 16);
+      ctx.fillStyle = L === me ? '#ffcc4d' : '#e8e8ec'; ctx.font = 'bold 14px sans-serif'; ctx.fillText(L.m.name, 66, by + bh/2 + 5);
+      ctx.textAlign = 'right'; ctx.font = '12px sans-serif'; ctx.fillStyle = '#c8ccd6';
+      ctx.fillText(L === me ? '우리 몬스터가 선두!' : `${me.m.name} · 선두와 ${(L.pos - me.pos).toFixed(1)}m`, W - 12, by + bh/2 + 4);
     }
     // 내 순위 크게
     const myRank = st.indexOf(me) + 1;
@@ -897,16 +920,17 @@ function makeAnnouncer(R, me){
     while (l.children.length > 3) l.firstChild.remove();
   }
   // prio: 0 채움말 / 1 일반 / 2 중요 / 3 즉시
-  A.say = (text, prio = 1, who = '중계', focus = null) => {
+  A.say = (text, prio = 1, who = '중계', focus = null, cut = null) => {
     const gap = [1.0, 0.7, 0.4, 0][prio];
     if (A.real - A.lastSay < gap) return false;
     A.lastSay = A.real;
     A.log.push(text);
     pushFeed(text, prio, who);
-    if (focus && A.onFocus) A.onFocus(focus);
+    // 컷인은 중요한 순간(cut에 표시할 이름표가 있을 때)에만
+    if (focus && cut && A.onFocus) A.onFocus(focus, cut);
     return true;
   };
-  A.once = (key, text, prio, who, focus) => { if (A.flags[key]) return false; if (A.say(text, prio, who, focus)) { A.flags[key] = true; return true; } return false; };
+  A.once = (key, text, prio, who, focus, cut) => { if (A.flags[key]) return false; if (A.say(text, prio, who, focus, cut)) { A.flags[key] = true; return true; } return false; };
   A.later = (sec, text, who = '해설', focus = null) => { const lastAt = A.queue.length ? A.queue[A.queue.length-1].at : A.real; A.queue.push({ at: Math.max(lastAt, A.real) + sec, text, who, focus }); };
   A.idle = () => A.queue.length === 0;
   function runQueue(){ if (A.queue.length && A.queue[0].at <= A.real){ const q = A.queue.shift(); A.say(q.text, 3, q.who, q.focus); } }
@@ -976,20 +1000,20 @@ function makeAnnouncer(R, me){
     for (const ev of R.events.splice(0)){
       const r = ev.r, top = st.indexOf(r) < 4;
       if (ev.type === 'out'){
-        if (r === me) A.say(`아앗, ${J(N(me),'이','가')} 힘이 빠졌다! 버텨라!`, 2, '중계', me);
+        if (r === me) A.say(`아앗, ${J(N(me),'이','가')} 힘이 빠졌다! 버텨라!`, 2, '중계', me, '힘이 빠졌다');
         else if (top && frac > 0.4) A.say(`${N(r)}, 발걸음이 무거워졌습니다!`, 1, '중계', r);
       } else if (ev.type === 'early' && (r === me || top)){
-        A.say(`${N(r)}, 벌써 스퍼트를 건다!`, 2, '중계', r);
+        A.say(`${N(r)}, 벌써 스퍼트를 건다!`, 2, '중계', r, '이른 스퍼트');
         A.later(1.0, r === me ? '조금 이른 것 같은데요... 끝까지 버틸 수 있을까요?' : '너무 이르지 않나요? 승부수일까요.', '해설', r);
       } else if (ev.type === 'block' && (r === me || top)){
-        A.say(r === me ? `${N(me)}, 앞이 막혔다! 빠져나갈 틈이 없다!` : `${N(r)}, 앞이 막혔습니다!`, 2, '중계', r);
+        A.say(r === me ? `${N(me)}, 앞이 막혔다! 빠져나갈 틈이 없다!` : `${N(r)}, 앞이 막혔습니다!`, 2, '중계', r, '진로 막힘');
       } else if (ev.type === 'free' && r === me){
-        A.say(`${N(me)}, 틈을 찾아 빠져나왔습니다!`, 2, '중계', me);
+        A.say(`${N(me)}, 틈을 찾아 빠져나왔습니다!`, 2, '중계', me, '탈출!');
       }
     }
     // 출발
     const late = R.runners.find(r => r.late);
-    if (late && R.t > 0.8 && R.t < 5) A.once('late', late === me ? `앗! ${N(me)}, 출발이 늦었다!` : `${N(late)}, 출발이 조금 늦었습니다.`, late === me ? 2 : 1, '중계', late);
+    if (late && R.t > 0.8 && R.t < 5) A.once('late', late === me ? `앗! ${N(me)}, 출발이 늦었다!` : `${N(late)}, 출발이 조금 늦었습니다.`, late === me ? 2 : 1, '중계', late, '출발 늦음');
     if (R.t > 4) A.once('e1', `선두로 나선 것은 ${N(st[0])}! 이어서 ${N(st[1])}, 그리고 ${N(st[2])}.`, 1, '중계', st[0]);
     if (R.t > 9 && A.once('e2', `우리 ${J(N(me),'은','는')} ${rank}번째.`, 1, '중계', me)){
       A.later(1.0, { front: rank <= 2 ? '계획대로 앞에서 끌고 가네요.' : '앞으로 나가지 못했어요. 괜찮을까요?',
@@ -999,7 +1023,7 @@ function makeAnnouncer(R, me){
     for (const r of [1000, 600]) if ((D - r) / D < 0.6 && L.pos >= D - r) A.once('m'+r, `선두 ${N(L)}, 남은 ${r}m 지점을 통과!`, 1, '중계', L);
     if (frac >= 0.55) A.once('c3', `3코너에 들어갑니다! ${rank <= 3 ? `${N(me)}, 좋은 위치!` : `${J(N(me),'은','는')} ${rank}번째, 슬슬 움직여야 합니다!`}`, 2, '중계', me);
     if (frac >= 0.63) A.once('c4', `4코너를 돌아 최후의 직선으로!`, 2, '중계');
-    if (frac >= 0.68 && A.once('str', `최후의 직선! 선두는 ${N(L)}! ${me === L ? `우리 ${J(N(me),'이','가')} 선두다!` : `${J(N(me),'은','는')} ${rank}번째!`}`, 2, '중계', L))
+    if (frac >= 0.68 && A.once('str', `최후의 직선! 선두는 ${N(L)}! ${me === L ? `우리 ${J(N(me),'이','가')} 선두다!` : `${J(N(me),'은','는')} ${rank}번째!`}`, 2, '중계', L, '최후의 직선 선두'))
       A.later(0.9, '승부처입니다! 여기서부터 진짜 승부예요!', '해설');
     if (rem <= 400) A.once('m400', `남은 400m!`, 2, '중계');
     if (rem <= 200) A.once('m200', `남은 200m! ${rank <= 3 ? `${N(me)}, 힘내라!` : '선두 다툼이 치열합니다!'}`, 2, '중계', rank <= 3 ? me : L);
@@ -1009,17 +1033,17 @@ function makeAnnouncer(R, me){
       const lateR = frac > 0.6;
       if (rank < A.prevRank){
         const passed = st[rank];
-        if (A.say(rank === 1 ? `${N(me)}, 선두로 올라섰다!!` : lateR ? `${N(me)} 온다! ${J(N(passed),'을','를')} 제쳤다! ${rank}번째!` : `${N(me)}, ${J(N(passed),'을','를')} 제치고 ${rank}번째로.`, lateR ? 2 : 1, '중계', me)) A.lastRankSay = A.real;
+        if (A.say(rank === 1 ? `${N(me)}, 선두로 올라섰다!!` : lateR ? `${N(me)} 온다! ${J(N(passed),'을','를')} 제쳤다! ${rank}번째!` : `${N(me)}, ${J(N(passed),'을','를')} 제치고 ${rank}번째로.`, lateR ? 2 : 1, '중계', me, rank === 1 ? '선두로!' : (lateR || rank <= 3) ? '추월!' : null)) A.lastRankSay = A.real;
       } else if (lateR || A.prevRank <= 3){
         const passer = st[rank - 2];
-        if (A.say(`${J(N(passer),'이','가')} ${J(N(me),'을','를')} 따라잡습니다!`, lateR ? 2 : 1, '중계', passer)) A.lastRankSay = A.real;
+        if (A.say(`${J(N(passer),'이','가')} ${J(N(me),'을','를')} 따라잡습니다!`, lateR ? 2 : 1, '중계', passer, lateR ? '추월' : null)) A.lastRankSay = A.real;
       }
     }
     A.prevRank = rank;
     // 선두 교체
     if (!A.saidLeader && frac > 0.05) A.saidLeader = L;
     if (A.saidLeader && L !== A.saidLeader && L === A.lastLeader && frac > 0.12 && frac < 0.68 && A.real - A.lastLeaderSay > 6){
-      if (A.say(L === me ? `선두가 바뀝니다! 우리 ${J(N(me),'이','가')} 앞으로!` : `선두가 바뀝니다! ${J(N(L),'이','가')} 앞으로 나섭니다!`, 1, '중계', L)){ A.lastLeaderSay = A.real; A.saidLeader = L; }
+      if (A.say(L === me ? `선두가 바뀝니다! 우리 ${J(N(me),'이','가')} 앞으로!` : `선두가 바뀝니다! ${J(N(L),'이','가')} 앞으로 나섭니다!`, 1, '중계', L, (L === me || A.real - (A.lastLeaderCut ?? -99) > 15) ? (A.lastLeaderCut = A.real, '선두 교체') : null)){ A.lastLeaderSay = A.real; A.saidLeader = L; }
     }
     A.lastLeader = L;
     // 누가 올라오는지
@@ -1030,14 +1054,14 @@ function makeAnnouncer(R, me){
     // 막판
     if (frac >= 0.68 && A.real - A.lastFinal > 0.75){
       const lines = [];
-      if (st[1] && L.pos - st[1].pos < 1.5) lines.push([`${J(N(L),'과','와')} ${N(st[1])}, 나란히! 나란히!`, '중계', st[1]]);
+      if (st[1] && L.pos - st[1].pos < 1.5) lines.push([`${J(N(L),'과','와')} ${N(st[1])}, 나란히! 나란히!`, '중계', st[1], '접전!']);
       if (rank <= 3 && frac > 0.8) lines.push([`${N(me)} 온다! ${N(me)} 온다!`, '중계', me], [`${N(me)}, 조금만 더!`, '해설', me]);
       if (rank > 3 && rank <= 5) lines.push([`${N(me)}, ${rank}번째에서 필사적으로 쫓아갑니다!`, '중계', me]);
       if (rank > 5) lines.push([`${N(me)}, ${rank}번째... 여기서 기적이 일어날까!`, '중계', me]);
-      if (riser && riser !== me) lines.push([`바깥쪽에서 ${J(N(riser),'이','가')} 무섭게 올라옵니다!`, '중계', riser]);
+      if (riser && riser !== me) lines.push([`바깥쪽에서 ${J(N(riser),'이','가')} 무섭게 올라옵니다!`, '중계', riser, '맹추격']);
       lines.push([`${N(L)}, 버틸 수 있는가! 남은 ${rem}m!`, '중계', L], [`선두는 여전히 ${N(L)}! 남은 ${rem}m!`, '중계', L], [`${N(st[1])}, 선두 ${J(N(L),'을','를')} 쫓는다!`, '중계', st[1]]);
-      const [[t, who, focus], k] = pickLine(lines);
-      if (A.say(t, 2, who, focus)){ A.lastFinal = A.real; remember(k); }
+      const [[t, who, focus, cut], k] = pickLine(lines);
+      if (A.say(t, 2, who, focus, cut)){ A.lastFinal = A.real; remember(k); }
       return;
     }
 
