@@ -1,0 +1,1197 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>몬스터 경마 프로토타입</title>
+<style>
+  :root { --bg:#14161c; --panel:#1e222b; --line:#2e3340; --text:#e8e8ec; --dim:#9097a6; --acc:#ffcc4d; --good:#5fd38d; --bad:#ff6b6b; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:#07080a; color:var(--text); font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif; font-size:14px;
+         display:flex; justify-content:center; -webkit-tap-highlight-color:transparent; }
+  /* 9:16 세로 화면. 휴대폰에서는 화면 전체, PC에서는 가운데 휴대폰 모양 프레임 */
+  #app { --appw:min(100vw, calc(100vh * 9 / 16)); width:var(--appw); height:100vh; overflow-y:auto; overflow-x:hidden;
+         padding:12px 12px 64px; background:var(--bg); position:relative; }
+  @supports (height:100dvh) { #app { --appw:min(100vw, calc(100dvh * 9 / 16)); height:100dvh; } }
+  #app > div { max-width:none !important; }
+  h1 { font-size:20px; margin:0 0 12px; display:flex; align-items:center; gap:10px; }
+  h2 { font-size:15px; margin:0 0 10px; color:var(--acc); }
+  .row { display:flex; flex-direction:column; gap:14px; }
+  .col { display:flex; flex-direction:column; gap:14px; min-width:0; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  button { background:#2c3240; color:var(--text); border:1px solid #444b5c; border-radius:7px; padding:7px 12px; cursor:pointer; font:inherit; }
+  button:hover:not(:disabled) { background:#384056; }
+  button:disabled { opacity:.4; cursor:default; }
+  button.primary { background:#c9952a; border-color:#e0ad3e; color:#14161c; font-weight:bold; }
+  button.primary:hover:not(:disabled) { background:#e0ad3e; }
+  button.on { background:#3d5a8a; border-color:#6b8fd0; }
+  .big { font-size:16px; padding:11px 18px; }
+  .huge { font-size:20px; padding:22px 10px; flex:1; border-radius:12px; }
+  h1 { font-size:17px; flex-wrap:wrap; }
+  .back { font-size:13px; padding:5px 10px; }
+  .dim { color:var(--dim); }
+  .good { color:var(--good); } .bad { color:var(--bad); } .acc { color:var(--acc); }
+  .mon { width:72px; height:72px; border-radius:10px; border:3px solid #fff3; flex:none; }
+  .stat { display:grid; grid-template-columns:62px 1fr 54px; align-items:center; gap:8px; margin:6px 0; }
+  .bar { height:12px; background:#0e1015; border-radius:6px; position:relative; overflow:hidden; }
+  .bar > i { position:absolute; left:0; top:0; bottom:0; border-radius:6px; }
+  .bar > b { position:absolute; top:-2px; bottom:-2px; width:2px; background:#fff8; }
+  .btns { display:flex; gap:6px; flex-wrap:wrap; }
+  table { border-collapse:collapse; width:100%; }
+  td, th { padding:6px; border-bottom:1px solid var(--line); text-align:left; }
+  tr.me td { background:#3a3220; font-weight:bold; }
+  .sq { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; margin-right:4px; }
+  #modal { position:fixed; inset:0; background:#000a; display:flex; align-items:center; justify-content:center; z-index:9; }
+  #modal .panel { width:min(92vw, 380px); max-height:90vh; overflow:auto; }
+  .cands { display:flex; flex-direction:column; gap:10px; }
+  .cand { cursor:pointer; padding:8px 10px; }
+  .cand .mon { width:44px; height:44px; }
+  .cand .stat { margin:2px 0; font-size:12px; }
+  .cand .bar { height:8px; }
+  .cand.sel { outline:2px solid var(--acc); }
+  input[type=text] { background:#0e1015; color:var(--text); border:1px solid #444b5c; border-radius:6px; padding:7px 10px; font:inherit; }
+  .small { font-size:12px; }
+  /* 홈 */
+  .homeMon { width:min(46vw, 180px); height:min(46vw, 180px); border-radius:22px; margin:10px auto 16px; border:4px solid #fff3; animation:breathe 2.4s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform:translateY(-6px) scale(1.02); } }
+  .modeGrid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+  .modeGrid button { padding:14px 6px; text-align:center; }
+  .modeGrid button small { display:block; color:var(--dim); font-size:11px; margin-top:4px; }
+  #gear { position:fixed; right:calc((100vw - var(--appw, 100vw)) / 2 + 10px); bottom:10px; opacity:.5; font-size:12px; z-index:7; }
+  #gear:hover { opacity:1; }
+  #debugBox { position:fixed; right:calc((100vw - var(--appw, 100vw)) / 2 + 10px); bottom:48px; z-index:8; }
+  body { --appw:min(100vw, calc(100vh * 9 / 16)); }
+  @supports (height:100dvh) { body { --appw:min(100vw, calc(100dvh * 9 / 16)); } }
+  /* 작전 선택 */
+  .styleGrid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+  .styleGrid button { padding:18px 8px; font-size:18px; }
+  .styleGrid button small { display:block; font-size:12px; color:var(--dim); margin-top:6px; }
+  .mark { display:inline-block; width:22px; text-align:center; font-weight:bold; }
+  /* 경주 */
+  #app.racing { padding:0 0 12px; }
+  canvas { background:#1b2a1d; display:block; width:100%; height:auto; touch-action:manipulation; }
+  #annLog { height:132px; overflow:hidden; margin:8px 10px; padding:6px 10px; background:#0e1015; border-radius:10px; display:flex; flex-direction:column; justify-content:flex-end; }
+  #annLog .ln { font-size:13px; line-height:1.45; padding:2px 0; color:#9aa1b0; animation:feedIn .22s ease-out; }
+  #annLog .ln:last-child { font-size:15px; font-weight:bold; color:#fff; }
+  #annLog .ln.p2, #annLog .ln.p3 { color:#e8c25a; }
+  #annLog .ln.p2:last-child, #annLog .ln.p3:last-child { color:var(--acc); font-size:16px; animation:feedIn .22s ease-out, shake .35s; }
+  .raceBtns { display:flex; gap:6px; padding:0 10px; }
+  .raceBtns button { flex:1; padding:10px 4px; }
+  .raceBtns button.primary { flex:2; }
+  #annLog .who { display:inline-block; width:42px; font-size:12px; font-weight:bold; color:#6fa8ff; }
+  #annLog .who.h { color:#ff9fc4; }
+  @keyframes feedIn { from { transform:translateY(12px); opacity:0; } to { transform:none; opacity:1; } }
+  @keyframes shake { 0%,100% { transform:none; } 25% { transform:translateX(-4px); } 75% { transform:translateX(4px); } }
+  /* 착순 게시판 */
+  .board { background:#0b0d10; border:3px solid #2c3240; border-radius:12px; padding:14px 16px; margin:16px 0; font-family:Consolas,monospace; }
+  .board .head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; font-size:15px; }
+  .board .rowb > span:nth-child(3) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  table { font-size:13px; } td, th { padding:6px 4px; }
+  .board .lamp { background:#d93030; color:#fff; padding:4px 14px; border-radius:6px; font-weight:bold; font-size:22px; opacity:.2; transition:opacity .2s; }
+  .board .lamp.on { opacity:1; box-shadow:0 0 18px #ff4040; }
+  .board .rowb { display:flex; align-items:center; gap:16px; font-size:30px; padding:6px 0; opacity:0; transform:translateX(-10px); transition:all .3s; }
+  .board .rowb.show { opacity:1; transform:none; }
+  .board .pl { width:40px; color:#9097a6; font-size:22px; }
+  .board .no { width:56px; height:48px; display:flex; align-items:center; justify-content:center; border-radius:6px; color:#000; font-weight:bold; }
+  .board .mg { color:#ffcc4d; font-size:22px; }
+  .board .me { outline:3px solid #ffcc4d; }
+  /* 우승 연출 */
+  .pose { text-align:center; padding:40px 0; }
+  .pose .mon { width:180px; height:180px; margin:0 auto; border-radius:24px; animation:jump .6s ease-in-out infinite alternate; border:5px solid #ffcc4d; }
+  .pose .txt { font-size:56px; font-weight:bold; color:var(--acc); margin-top:24px; animation:pop .5s ease-out; }
+  @keyframes jump { to { transform:translateY(-26px) rotate(-4deg); } }
+  @keyframes pop { from { transform:scale(.3); opacity:0; } }
+  .ladder div { display:flex; justify-content:space-between; padding:5px 10px; border-radius:5px; margin:2px 0; background:#0e1015; }
+  .ladder div.cur { background:#c9952a; color:#14161c; font-weight:bold; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modalRoot"></div>
+<script>
+// ================= 상수 =================
+const SAVE_KEY = 'monster_racing_proto_v1';
+const STATS = [['spd','스피드','#4da3ff'],['sta','스태미나','#5fd38d'],['pow','파워','#ff9f43'],['gut','근성','#ff6b9d'],['wis','판단력','#b08cff']];
+const STAT_NAME = Object.fromEntries(STATS.map(s=>[s[0],s[1]]));
+const STYLES = { front:'도주', lead:'선행', mid:'선입', back:'추입' };
+const STYLE_DESC = { front:'처음부터 앞에서 버팀', lead:'선두권에서 따라감', mid:'중간에서 기회를 봄', back:'뒤에서 막판 역전' };
+// [초반 페이스, 중반 페이스], 스퍼트 보너스
+const STYLE_PACE  = { front:[1.00,0.94], lead:[0.97,0.945], mid:[0.945,0.95], back:[0.925,0.955] };
+const STYLE_SPURT = { front:0.025, lead:0.035, mid:0.05, back:0.065 };
+const CLASSES = [
+  { n:'루키',   avg:60 },
+  { n:'브론즈', avg:130 },
+  { n:'실버',   avg:220 },
+  { n:'골드',   avg:330 },
+  { n:'챔피언', avg:460 },
+];
+const PROMOTE_PTS = 10;
+const COND = ['최악','나쁨','보통','좋음','최고'];
+// 컨디션 → 최고 속도 배율. 평균적인 몬스터 기준 우승률: 최악 2% · 나쁨 6% · 보통 13% · 좋음 19% · 최고 38%
+const COND_MUL = [0.985,0.993,1.00,1.007,1.015];
+const TICKET_MIN = 6, TICKET_MAX = 5, OFFLINE_CAP_H = 8;
+const DISTANCES = [[1200,'단거리'],[1600,'마일'],[2000,'중거리'],[3000,'장거리']];
+const VENUES = ['초록들 경기장','바람언덕 경기장','달빛호수 경기장','붉은노을 경기장'];
+const LEAGUE_PERIOD = 30*60*1000, LEAGUE_OPEN = 10*60*1000; // 매시 00분, 30분부터 10분간 접수
+const PLACE_GOLD = [100,60,40,25,15,10,8,6,5,5,5,5];
+const PLACE_PTS  = [3,2,1];
+const SNACK_COST = 30;
+// 훈련 모드 (방치)
+const MODES = [
+  ['spd','스피드 훈련','스피드 ↑ · 피로 ↑'],
+  ['sta','스태미나 훈련','스태미나 ↑ · 피로 ↑'],
+  ['pow','파워 훈련','파워 ↑ · 피로 ↑'],
+  ['gut','근성 훈련','근성 ↑ · 피로 ↑'],
+  ['wis','판단력 훈련','판단력 ↑ · 피로 ↑'],
+  ['rest','휴식','피로 ↓ · 컨디션 ↑'],
+];
+const FATIGUE_PER_MIN = 0.25;   // 훈련 중 분당 피로 (400분이면 100)
+const REST_PER_MIN = 1.0;       // 휴식 중 분당 피로 회복
+const REST_COND_MIN = 40;       // 휴식 40분마다 컨디션 +1
+
+// ================= 유틸 =================
+const rnd = (a,b) => a + Math.random()*(b-a);
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+function randn(){ let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+const SYL = ['쿠','로','바','라','모','치','도','가','루','피','타','노','미','즈','베','고','폰','링','팡','쥬','카','토','보','네'];
+const SUF = ['','','','몬','킹','짱','봉','돌'];
+function genName(){ const n = 2 + (Math.random()<.4?1:0); let s=''; for(let i=0;i<n;i++) s+=pick(SYL); return s + pick(SUF); }
+function genColor(){ return `hsl(${Math.floor(rnd(0,360))},${Math.floor(rnd(55,80))}%,${Math.floor(rnd(45,62))}%)`; }
+function genStats(total, focus){
+  const w = {}; let sum = 0;
+  for (const [k] of STATS){ w[k] = rnd(0.75,1.25) * (k===focus?1.7:1); sum += w[k]; }
+  const s = {}; for (const [k] of STATS) s[k] = Math.round(total * w[k] / sum);
+  return s;
+}
+const fmt = v => Math.floor(v);
+function fmtDur(ms){ ms=Math.max(0,ms); const s=Math.floor(ms/1000); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), ss=s%60;
+  return h ? `${h}시간 ${m}분` : (m ? `${m}분 ${String(ss).padStart(2,'0')}초` : `${ss}초`); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// 받침에 따라 조사 고르기: J('모즈짱','은','는') → '모즈짱은'
+function J(w, withB, noB){
+  const c = w.charCodeAt(w.length-1);
+  const has = c >= 0xAC00 && c <= 0xD7A3 ? (c-0xAC00) % 28 !== 0 : false;
+  return w + (has ? withB : noB);
+}
+function grade(v, cls){
+  const r = v / CLASSES[cls].avg;
+  return r >= 1.3 ? 'S' : r >= 1.15 ? 'A' : r >= 1.0 ? 'B' : r >= 0.85 ? 'C' : 'D';
+}
+
+// ================= 저장 =================
+let S = null;
+function load(){ try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch(e){ return null; } }
+function save(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch(e){ /* 저장 불가 환경: 메모리로만 진행 */ } }
+function now(){ return Date.now() + (S ? S.clockOffset||0 : 0); }
+function migrate(){
+  if (!S || !S.monster) return;
+  const m = S.monster;
+  if (m.wis == null) m.wis = Math.round((m.spd+m.sta+m.pow+m.gut)/4*0.8);
+  if (S.fatigue == null) S.fatigue = 0;
+  if (S.restProg == null) S.restProg = 0;
+  if (!MODES.some(x=>x[0]===S.focus)) S.focus = 'spd';
+}
+
+// ================= 컨디션 / 피로 =================
+// 피로가 쌓이면 경주에서 쓰이는 컨디션이 내려감
+function fatiguePenalty(){ return S.fatigue >= 80 ? 2 : S.fatigue >= 50 ? 1 : 0; }
+function effCond(){ return clamp(S.cond - fatiguePenalty(), 0, 4); }
+function condHtml(){
+  const e = effCond(), p = fatiguePenalty();
+  return `<b class="${e>=3?'good':e<=1?'bad':''}">${COND[e]}</b>${p ? ` <span class="bad small">(피로 때문에 -${p})</span>` : ''}`;
+}
+function fatigueColor(){ return S.fatigue >= 80 ? '#ff6b6b' : S.fatigue >= 50 ? '#ff9f43' : '#5fd38d'; }
+
+// ================= 방치 성장 =================
+function idleRate(){ return 0.5 * (1 + 0.3*(S.facility-1)); } // 분당 기본 성장량
+function applyIdle(minutes){
+  const m = S.monster;
+  const before = { ...m, fatigue:S.fatigue, cond:S.cond };
+  if (S.focus === 'rest'){
+    S.fatigue = Math.max(0, S.fatigue - REST_PER_MIN*minutes);
+    S.restProg += minutes;
+    while (S.restProg >= REST_COND_MIN){ S.restProg -= REST_COND_MIN; S.cond = Math.min(4, S.cond+1); }
+    if (S.cond >= 4) S.restProg = 0;
+  } else {
+    // 피로가 높으면 훈련 효율이 떨어짐
+    let left = minutes;
+    while (left > 0){
+      const step = Math.min(left, 10); left -= step;
+      const eff = S.fatigue >= 80 ? 0.4 : S.fatigue >= 50 ? 0.75 : 1;
+      const r = idleRate() * eff;
+      for (const [k] of STATS){
+        const g = (k===S.focus ? r : r*0.06) * step / (1 + m[k]/700);
+        m[k] += g;
+      }
+      S.fatigue = Math.min(100, S.fatigue + FATIGUE_PER_MIN*step);
+    }
+  }
+  S.ticketProg += minutes / TICKET_MIN;
+  const whole = Math.floor(S.ticketProg);
+  if (whole > 0){ S.tickets = Math.min(TICKET_MAX, S.tickets + whole); S.ticketProg -= whole; }
+  if (S.tickets >= TICKET_MAX) S.ticketProg = 0;
+  return before;
+}
+function tickIdle(){
+  const t = now();
+  let minutes = (t - S.last) / 60000;
+  S.last = t;
+  if (minutes <= 0) return null;
+  const capped = Math.min(minutes, OFFLINE_CAP_H*60);
+  return { minutes, capped, before: applyIdle(capped) };
+}
+
+// ================= 경주 생성 =================
+function makeNpc(cls, mult){
+  const avg = CLASSES[cls].avg * mult * rnd(0.85, 1.12);
+  const s = genStats(avg*STATS.length, pick(STATS)[0]);
+  return { name:genName(), color:genColor(), ...s, style:pick(Object.keys(STYLES)), cond:pick([1,2,2,2,3]) };
+}
+function popScore(m, D, noise=0.1){
+  return (m.spd*1.0 + m.sta*0.8*(D/2000) + m.pow*0.55 + m.gut*0.55 + m.wis*0.4) * COND_MUL[m.cond] * rnd(1-noise,1+noise);
+}
+function createRace(isLeague){
+  const D = isLeague ? pick([2000,2400,3000]) : pick(DISTANCES)[0];
+  const n = isLeague ? 12 : 8;
+  const cls = S.cls;
+  const field = [];
+  const me = { ...S.monster, cond:effCond(), isMe:true };
+  field.push(me);
+  for (let i=1;i<n;i++) field.push(makeNpc(cls, isLeague ? 1.08 : 1));
+  for (let i=field.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [field[i],field[j]]=[field[j],field[i]]; }
+  field.forEach((m,i)=> m.no = i+1);
+  const dName = (DISTANCES.find(d=>d[0]===D)||[0, D>=2400?'장거리':'중거리'])[1];
+  return { D, dName, isLeague, field, cls, venue:pick(VENUES), title: isLeague ? `${CLASSES[cls].n} 정기 리그` : `${CLASSES[cls].n} 일반 경주` };
+}
+// 인기 순위와 예상 기자 3명의 마크(◎○▲△). 작전이 정해진 뒤에 계산
+function rankField(R){
+  const ranked = R.field.map(m=>({m, s:popScore(m,R.D)})).sort((a,b)=>b.s-a.s);
+  ranked.forEach((x,i)=> x.m.pop = i+1);
+  const MARKS = ['◎','○','▲','△','△'];
+  R.field.forEach(m => m.marks = ['','','']);
+  for (let p=0;p<3;p++){
+    const order = R.field.map(m=>({m, s:popScore(m,R.D,0.18)})).sort((a,b)=>b.s-a.s);
+    order.forEach((x,i)=>{ if (i < MARKS.length) x.m.marks[p] = MARKS[i]; });
+  }
+}
+
+// ================= 경주 시뮬레이션 =================
+// 능력치별 영향력 (밸런스 조정용)
+// 판단력은 스퍼트 실수·진로 막힘·힘 아끼기(eco)·막판 코스 선택(WIS_K)에 쓰임
+let SPD_K = 0.0033, GUT_K = 0.0003, POW_K = 0.00018, WIS_K = 0.00015, WIS_ERR = 1.2, WIS_ECO = 0.7;
+function initSim(R){
+  const avgWis = R.field.reduce((a,m)=>a+m.wis,0)/R.field.length;
+  const runners = R.field.map(m => {
+    const st0 = 50 + m.sta*1.2;
+    const late = Math.random() < 0.06;
+    // 판단력: 높을수록 스퍼트 타이밍 실수와 진로 막힘이 적음
+    const rel = (m.wis - avgWis) / avgWis;
+    const pErr = clamp(0.18 - rel*WIS_ERR, 0.03, 0.45);
+    const early = Math.random() < pErr;
+    return { m, pos:0, v:0, st:st0, st0, done:false, ft:0, delay: late ? rnd(0.8,1.3) : rnd(0,0.25), late, noise:0, nt:0,
+             spurt:false, outEv:false, cm:COND_MUL[m.cond],
+             spurtAt: early ? rnd(0.5,0.6) : rnd(0.66,0.7), early,
+             // 같은 작전이 많을수록 자리싸움이 치열해 막히기 쉬움
+             pBlock: clamp(0.05 - rel*0.12, 0.01, 0.12) * (1 + 0.25*(R.field.filter(x=>x.style===m.style).length - 1)), blockT:0, blockCd:0,
+             // 판단력이 높으면 자리를 잘 잡아 힘을 아낌
+             eco: clamp(1 - rel*WIS_ECO, 0.8, 1.2) };
+  });
+  const avgSt0 = runners.reduce((a,r)=>a+r.st0,0)/runners.length;
+  R.drain = avgSt0 / R.D * 0.84;
+  R.runners = runners; R.t = 0; R.order = []; R.events = [];
+}
+function stepSim(R, dt){
+  R.t += dt;
+  // 슬립스트림: 바로 앞(1~8m)에 다른 몬스터가 있으면 조금 빨라지고 덜 지침
+  const byPos = R.runners.filter(r=>!r.done).sort((a,b)=>b.pos-a.pos);
+  for (let i=0;i<byPos.length;i++){
+    const gap = i>0 ? byPos[i-1].pos - byPos[i].pos : 99;
+    byPos[i].draft = gap > 0.5 && gap < 8;
+    byPos[i].gapAhead = gap;
+  }
+  for (const r of R.runners){
+    if (r.done) continue;
+    if (R.t < r.delay) continue;
+    const m = r.m, D = R.D;
+    const vmax = (15 + m.spd*SPD_K) * r.cm;
+    const ph = r.pos / D;
+    const pace = STYLE_PACE[m.style];
+    let target;
+    if (r.st <= 0){
+      target = vmax * (0.9 + m.gut*0.0001);
+      if (!r.outEv){ r.outEv = true; R.events.push({type:'out', r}); }
+    } else if (ph < 0.3) target = vmax * pace[0];
+    else if (ph < r.spurtAt) target = vmax * pace[1];
+    else {
+      target = vmax * (1.03 + m.gut*GUT_K + m.pow*POW_K + m.wis*WIS_K + STYLE_SPURT[m.style]);
+      if (!r.spurt){ r.spurt = true; if (r.early) R.events.push({type:'early', r}); }
+    }
+    // 진로 막힘 (막판, 앞이 바짝 붙어 있을 때)
+    r.blockCd -= dt;
+    if (r.blockT > 0){
+      r.blockT -= dt; target *= 0.93;
+      if (r.blockT <= 0){ r.blockCd = 6; R.events.push({type:'free', r}); }
+    } else if (ph > 0.6 && r.gapAhead < 1.5 && r.blockCd <= 0 && Math.random() < r.pBlock*dt){
+      r.blockT = rnd(1, 2.5); R.events.push({type:'block', r});
+    }
+    r.nt -= dt; if (r.nt <= 0){ r.nt = rnd(0.8,1.6); r.noise = randn()*0.03; }
+    target *= 1 + r.noise + (r.draft ? 0.025 : 0);
+    const acc = 1.2 + m.pow*0.006;
+    if (r.v < target) r.v = Math.min(target, r.v + acc*dt); else r.v = Math.max(target, r.v - 2.5*dt);
+    const dx = r.v * dt;
+    r.pos += dx;
+    if (r.st > 0) r.st -= dx * R.drain * Math.pow(r.v / (vmax*0.95), 2) * (r.draft ? 0.85 : 1) * r.eco;
+    if (r.pos >= D){
+      const over = r.pos - D; r.ft = R.t - over / Math.max(r.v,1);
+      r.pos = D; r.done = true; R.order.push(r);
+      R.order.sort((a,b)=>a.ft-b.ft);
+    }
+  }
+}
+function standings(R){
+  return [...R.runners].sort((a,b)=>{
+    if (a.done && b.done) return a.ft - b.ft;
+    if (a.done) return -1; if (b.done) return 1;
+    return b.pos - a.pos;
+  });
+}
+// 우승 기록 표기 (예: 1:58.3)
+function raceTime(sec){ const m = Math.floor(sec/60); return `${m}:${(sec - m*60).toFixed(1).padStart(4,'0')}`; }
+// 착차 표기 (몸 길이 ≈ 2.5m)
+function marginText(dt){
+  const L = dt * 16.8 / 2.5;
+  if (L < 0.08) return '코';
+  if (L < 0.2) return '머리';
+  if (L < 0.35) return '목';
+  if (L > 10) return '대차';
+  const steps = [0.5,0.75,1,1.25,1.5,1.75,2,2.5,3,3.5,4,5,6,7,8,9,10];
+  const v = steps.reduce((a,b)=>Math.abs(b-L)<Math.abs(a-L)?b:a);
+  const w = Math.floor(v), f = v - w;
+  const fs = f===0.5?'1/2':f===0.25?'1/4':f===0.75?'3/4':'';
+  return (w ? w : '') + (w && fs ? ' ' : '') + fs + '몸';
+}
+
+// ================= 화면 공통 =================
+let screen = 'home', race = null, cands = null, candSel = 0;
+function go(s){ screen = s; render(); document.getElementById('app').scrollTop = 0; }
+function render(){
+  if (!S || !S.monster) return renderCreate();
+  if (race) return;
+  ({ home:renderHome, train:renderTrain, hub:renderHub })[screen]();
+  renderGear();
+}
+function header(title, back){
+  return `<h1>${back?`<button class="back" data-go="home">← 홈</button>`:''}${title}</h1>`;
+}
+function bindGo(){ document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go)); }
+
+// ================= 화면: 몬스터 만들기 =================
+function renderCreate(){
+  if (!cands){
+    const styles = { spd:'front', sta:'lead', pow:'mid', gut:'back', wis:'mid' };
+    const focuses = STATS.map(s=>s[0]).sort(()=>Math.random()-.5).slice(0,3);
+    cands = focuses.map(f => ({ name:genName(), color:genColor(), ...genStats(300, f), style:styles[f] }));
+  }
+  document.getElementById('app').innerHTML = `
+    <h1>🏁 몬스터 경마 <span class="dim small">프로토타입</span></h1>
+    <div class="panel">
+      <h2>함께할 몬스터를 고르세요</h2>
+      <div class="cands">${cands.map((c,i)=>`
+        <div class="panel cand ${i===candSel?'sel':''}" data-cand="${i}">
+          <div style="display:flex;gap:12px;align-items:center">
+            <div class="mon" style="background:${c.color}"></div>
+            <div><b>${esc(c.name)}</b><br><span class="dim">추천 작전: ${STYLES[c.style]}</span></div>
+          </div>
+          ${STATS.map(([k,l,col])=>`<div class="stat"><span>${l}</span><div class="bar"><i style="width:${c[k]/1.5}%;background:${col}"></i></div><span>${c[k]}</span></div>`).join('')}
+        </div>`).join('')}
+      </div>
+      <div style="margin-top:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        이름 <input type="text" id="nameIn" maxlength="10" value="${esc(cands[candSel].name)}">
+        <button id="reroll">다시 뽑기</button>
+        <button class="primary big" id="startBtn">이 몬스터로 시작</button>
+      </div>
+    </div>`;
+  document.querySelectorAll('[data-cand]').forEach(el => el.onclick = () => { candSel = +el.dataset.cand; renderCreate(); });
+  document.getElementById('reroll').onclick = () => { cands = null; candSel = 0; renderCreate(); };
+  document.getElementById('startBtn').onclick = () => {
+    const c = cands[candSel];
+    const name = document.getElementById('nameIn').value.trim() || c.name;
+    S = { monster:{ ...c, name }, cls:0, pts:0, cond:2, fatigue:0, restProg:0, gold:50, facility:1, focus:'spd',
+          tickets:TICKET_MAX, ticketProg:0, last:Date.now(), clockOffset:0,
+          rec:{ races:0, wins:0, top3:0, trophies:0 }, leagueDone:{}, log:[] };
+    save(); screen = 'home'; render();
+  };
+}
+
+// ================= 화면: 홈 =================
+function modeLabel(){ return MODES.find(x=>x[0]===S.focus)[1]; }
+function renderHome(){
+  const m = S.monster, c = CLASSES[S.cls];
+  document.getElementById('app').innerHTML = `
+    <div style="max-width:560px;margin:0 auto">
+      <h1>🏁 몬스터 경마 <span class="dim small">프로토타입</span></h1>
+      <div class="panel" style="text-align:center">
+        <div class="homeMon" style="background:${m.color}"></div>
+        <div style="font-size:26px;font-weight:bold">${esc(m.name)}</div>
+        <div style="margin:4px 0 10px"><span class="acc">${c.n}</span> 클래스 · 전적 ${S.rec.races}전 ${S.rec.wins}승 · 🏆 ${S.rec.trophies}</div>
+        <div>컨디션 <span id="h_cond">${condHtml()}</span></div>
+        <div style="display:flex;align-items:center;gap:8px;max-width:320px;margin:8px auto">
+          <span style="width:40px">피로</span>
+          <div class="bar" style="flex:1"><i id="h_fat" style="width:${S.fatigue}%;background:${fatigueColor()}"></i></div>
+          <span id="h_fatv" style="width:30px">${fmt(S.fatigue)}</span>
+        </div>
+        <div class="dim" style="margin-top:6px">지금: <b id="h_mode" class="acc">${modeLabel()}</b> 중</div>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:14px">
+        <button class="huge" data-go="train">💪 육성</button>
+        <button class="huge primary" data-go="hub">🏁 경주</button>
+      </div>
+      <div class="dim small" style="text-align:center;margin-top:10px" id="h_sub"></div>
+    </div>`;
+  bindGo();
+  updateLive();
+}
+
+// ================= 화면: 육성 =================
+function renderTrain(){
+  const m = S.monster, c = CLASSES[S.cls], nextC = CLASSES[Math.min(S.cls+1, CLASSES.length-1)];
+  const barMax = nextC.avg * 1.4;
+  document.getElementById('app').innerHTML = `
+    <div style="max-width:720px;margin:0 auto">
+      ${header('💪 육성', true)}
+      <div class="panel">
+        <h2>능력치</h2>
+        ${STATS.map(([k,l,col])=>`<div class="stat"><span>${l}</span>
+          <div class="bar"><i id="bar_${k}" style="width:${Math.min(100,m[k]/barMax*100)}%;background:${col}"></i><b style="left:${c.avg/barMax*100}%"></b></div>
+          <span id="val_${k}">${fmt(m[k])} <span class="dim small">${grade(m[k],S.cls)}</span></span></div>`).join('')}
+        <div class="dim small">흰 선 = ${c.n} 클래스 평균</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:12px">
+          <span style="width:62px">피로</span>
+          <div class="bar" style="flex:1"><i id="h_fat" style="width:${S.fatigue}%;background:${fatigueColor()}"></i></div>
+          <span id="h_fatv" style="width:54px">${fmt(S.fatigue)}</span>
+        </div>
+        <div style="margin-top:6px">컨디션 <span id="h_cond">${condHtml()}</span></div>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <h2>훈련 모드 <span class="dim small">— 고른 모드로 자리를 비운 동안에도 계속 진행돼요 (최대 ${OFFLINE_CAP_H}시간)</span></h2>
+        <div class="modeGrid">${MODES.map(([k,l,d])=>`<button data-mode="${k}" class="${S.focus===k?'on':''}">${l}<small>${d}</small></button>`).join('')}</div>
+        <div class="dim small" style="margin-top:10px">피로 50 이상: 훈련 효율 ↓, 경주 컨디션 -1 · 피로 80 이상: 훈련 효율 크게 ↓, 경주 컨디션 -2</div>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <h2>훈련장 · 골드 <span id="gold">${S.gold}</span>G</h2>
+        <button id="facBtn" ${S.gold<facilityCost()?'disabled':''}>훈련장 강화 Lv.${S.facility} → ${S.facility+1} (${facilityCost()}G)</button>
+        <span class="dim small">훈련 성장 속도 +30%</span>
+      </div>
+    </div>`;
+  bindGo();
+  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { tickIdle(); S.focus = b.dataset.mode; save(); renderTrain(); });
+  document.getElementById('facBtn').onclick = () => { const cost=facilityCost(); if (S.gold<cost) return; tickIdle(); S.gold-=cost; S.facility++; save(); renderTrain(); };
+}
+function facilityCost(){ return Math.round(80 * Math.pow(S.facility, 1.6)); }
+
+// ================= 화면: 경주 허브 =================
+function leagueInfo(){
+  const t = now();
+  const id = Math.floor(t / LEAGUE_PERIOD);
+  const into = t % LEAGUE_PERIOD;
+  const forced = S.forceLeague === id;
+  const open = into < LEAGUE_OPEN || forced;
+  const done = !!S.leagueDone[id];
+  return { id, open, done, closesIn: forced ? null : LEAGUE_OPEN - into, opensIn: LEAGUE_PERIOD - into };
+}
+function nextLeagueTimes(){
+  const t = now(); const base = Math.floor(t / LEAGUE_PERIOD) * LEAGUE_PERIOD;
+  return [1,2,3].map(i => new Date(base + i*LEAGUE_PERIOD - (S.clockOffset||0)))
+    .map(d => `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`);
+}
+function renderHub(){
+  document.getElementById('app').innerHTML = `
+    <div style="max-width:720px;margin:0 auto">
+      ${header('🏁 경주', true)}
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <div>컨디션 <span id="h_cond">${condHtml()}</span> · 피로 <span id="h_fatv">${fmt(S.fatigue)}</span></div>
+          <button id="snackBtn" ${S.gold<SNACK_COST||S.cond>=4?'disabled':''}>🍖 간식 (${SNACK_COST}G) · 컨디션 +1, 피로 -20</button>
+        </div>
+        <div class="dim small" style="margin-top:4px">골드 <span id="gold">${S.gold}</span>G</div>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <h2>일반 경주</h2>
+        <div>출전권 <b id="tickets">${S.tickets}</b>/${TICKET_MAX} <span class="dim small" id="ticketNext"></span></div>
+        <div style="margin-top:10px"><button class="primary big" id="raceBtn" ${S.tickets<1?'disabled':''}>일반 경주 출전 (출전권 1)</button></div>
+      </div>
+      <div class="panel" style="margin-top:14px" id="leagueBox"></div>
+      <div class="panel" style="margin-top:14px">
+        <h2>최근 기록</h2>
+        <div class="small">${S.log.length ? S.log.slice(0,6).map(l=>`<div>${l}</div>`).join('') : '<span class="dim">아직 경주 기록이 없어요</span>'}</div>
+      </div>
+    </div>`;
+  bindGo();
+  document.getElementById('raceBtn').onclick = () => { if (S.tickets<1) return; tickIdle(); S.tickets--; save(); openStrategy(createRace(false)); };
+  document.getElementById('snackBtn').onclick = () => { if (S.gold<SNACK_COST||S.cond>=4) return; S.gold-=SNACK_COST; S.cond++; S.fatigue=Math.max(0,S.fatigue-20); save(); renderHub(); };
+  updateLive();
+}
+
+// ================= 실시간 갱신 (1초마다) =================
+function updateLive(){
+  if (!S || !S.monster || race) return;
+  tickIdle();
+  const set = (id, html) => { const e = document.getElementById(id); if (e) e.innerHTML = html; };
+  const m = S.monster, c = CLASSES[S.cls], nextC = CLASSES[Math.min(S.cls+1, CLASSES.length-1)], barMax = nextC.avg*1.4;
+  for (const [k] of STATS){
+    set('val_'+k, `${fmt(m[k])} <span class="dim small">${grade(m[k],S.cls)}</span>`);
+    const b = document.getElementById('bar_'+k); if (b) b.style.width = Math.min(100, m[k]/barMax*100)+'%';
+  }
+  set('h_cond', condHtml());
+  const f = document.getElementById('h_fat'); if (f){ f.style.width = S.fatigue+'%'; f.style.background = fatigueColor(); }
+  set('h_fatv', fmt(S.fatigue));
+  set('h_mode', modeLabel());
+  set('gold', S.gold);
+  set('tickets', S.tickets);
+  set('ticketNext', S.tickets >= TICKET_MAX ? '(가득 참)' : `· 다음 출전권까지 ${fmtDur((1-S.ticketProg)*TICKET_MIN*60000)}`);
+  const rb = document.getElementById('raceBtn'); if (rb) rb.disabled = S.tickets < 1;
+  const li = leagueInfo();
+  set('h_sub', `출전권 ${S.tickets}/${TICKET_MAX} · ${li.open && !li.done ? '<span class="good">🏆 정기 리그 접수 중!</span>' : `다음 정기 리그까지 ${fmtDur(li.opensIn)}`}`);
+  const lb = document.getElementById('leagueBox');
+  if (lb){
+    let html = `<h2>🏆 정기 리그 <span class="dim small">매시 00분·30분 시작, 10분간 접수 · 12마리 · 보상 3배</span></h2>`;
+    if (li.open && !li.done) html += `<div style="margin:8px 0" class="good">접수 중! ${li.closesIn!=null?`마감까지 ${fmtDur(li.closesIn)}`:''}</div><button class="primary big" id="leagueBtn">리그 출전</button>`;
+    else if (li.open && li.done) html += `<div style="margin:8px 0" class="dim">이번 리그는 이미 출전했어요</div>`;
+    else html += `<div style="margin:8px 0">다음 리그까지 <b>${fmtDur(li.opensIn)}</b></div>`;
+    html += `<div class="dim small">다음 일정: ${nextLeagueTimes().join(' · ')}</div>`;
+    if (lb.dataset.h !== html){ lb.innerHTML = html; lb.dataset.h = html;
+      const btn = document.getElementById('leagueBtn');
+      if (btn) btn.onclick = () => { const l2 = leagueInfo(); if (!l2.open || l2.done) return; tickIdle(); S.leagueDone[l2.id] = true; save(); openStrategy(createRace(true)); };
+    }
+  }
+  save();
+}
+function showAwayReport(r){
+  if (r.minutes < 1) return;
+  const b = r.before, m = S.monster;
+  const lines = STATS.map(([k,l]) => { const d = m[k]-b[k]; return d >= 0.05 ? `<div class="stat"><span>${l}</span><span class="good">+${d.toFixed(1)}</span><span>${fmt(m[k])}</span></div>` : ''; }).join('');
+  const fd = S.fatigue - b.fatigue;
+  showModal(`<h2>돌아오셨네요!</h2>
+    <div>자리를 비운 시간: <b>${fmtDur(r.minutes*60000)}</b>${r.minutes > r.capped ? ` <span class="dim small">(최대 ${OFFLINE_CAP_H}시간만 반영)</span>` : ''}</div>
+    <div style="margin:10px 0">${esc(J(m.name,'은','는'))} 그동안 <b>${S.focus==='rest' ? '푹 쉬었어요' : modeLabel()+'을 했어요'}</b>.</div>${lines}
+    <div class="stat"><span>피로</span><span class="${fd>0?'bad':'good'}">${fd>=0?'+':''}${fd.toFixed(0)}</span><span>${fmt(S.fatigue)}</span></div>
+    ${S.cond !== b.cond ? `<div>컨디션 ${COND[b.cond]} → <b class="good">${COND[S.cond]}</b></div>` : ''}
+    <div style="margin-top:8px">출전권 ${S.tickets}/${TICKET_MAX}</div>`);
+}
+function showModal(html){
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `<div id="modal"><div class="panel">${html}<div style="margin-top:14px;text-align:right"><button class="primary" id="modalOk">확인</button></div></div></div>`;
+  document.getElementById('modalOk').onclick = () => root.innerHTML = '';
+}
+function renderGear(){
+  let g = document.getElementById('gear');
+  if (!g){ g = document.createElement('button'); g.id = 'gear'; g.textContent = '⚙ 테스트'; document.body.appendChild(g);
+    g.onclick = () => { const d = document.getElementById('debugBox'); if (d) d.remove(); else showDebug(); }; }
+  g.style.display = race ? 'none' : '';
+}
+function showDebug(){
+  const d = document.createElement('div'); d.id = 'debugBox'; d.className = 'panel';
+  d.innerHTML = `<div class="btns" style="flex-direction:column">
+    <button data-skip="10">+10분</button><button data-skip="60">+1시간</button><button data-skip="480">+8시간</button>
+    <button id="forceLeague">리그 지금 열기</button><button id="resetBtn">초기화</button></div>`;
+  document.body.appendChild(d);
+  d.querySelectorAll('[data-skip]').forEach(b => b.onclick = () => {
+    S.clockOffset = (S.clockOffset||0) + (+b.dataset.skip)*60000;
+    const r = tickIdle(); save(); render(); if (r) showAwayReport(r);
+  });
+  d.querySelector('#forceLeague').onclick = () => { const li = leagueInfo(); S.forceLeague = li.id; delete S.leagueDone[li.id]; save(); render(); };
+  d.querySelector('#resetBtn').onclick = () => { if (confirm('저장 데이터를 지우고 처음부터 시작할까요?')) { try { localStorage.removeItem(SAVE_KEY); } catch(e){} S=null; cands=null; d.remove(); render(); } };
+}
+
+// ================= 경주 전: 작전 선택 =================
+function openStrategy(R){
+  race = R; renderGear();
+  const me = R.field.find(m=>m.isMe);
+  const counts = { front:0, lead:0, mid:0, back:0 };
+  R.field.forEach(m => { if (!m.isMe) counts[m.style]++; });
+  let sel = S.monster.style;
+  const draw = () => {
+    document.getElementById('app').innerHTML = `
+      <div style="max-width:760px;margin:0 auto">
+        <h1>${R.isLeague?'🏆':'🏁'} ${R.title} · ${R.venue} ${R.dName} ${R.D}m</h1>
+        <div class="panel">
+          <h2>작전 선택</h2>
+          <div class="dim" style="margin-bottom:12px">상대 ${R.field.length-1}마리가 고른 작전을 보고 ${esc(me.name)}의 작전을 정하세요.</div>
+          <div class="styleGrid">${Object.entries(STYLES).map(([k,l])=>`
+            <button data-st="${k}" class="${sel===k?'on':''}">${l}<small>${STYLE_DESC[k]}</small><small>상대 <b style="color:#fff">${counts[k]}</b>마리</small></button>`).join('')}</div>
+          <div style="margin-top:12px" class="dim small">같은 작전이 많으면 자리싸움이 치열해져요. 판단력이 높으면 진로가 막혀도 잘 빠져나와요.</div>
+          <div style="margin-top:16px;display:flex;justify-content:flex-end"><button class="primary big" id="decide">결정</button></div>
+        </div>
+      </div>`;
+    document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { sel = b.dataset.st; draw(); });
+    document.getElementById('decide').onclick = () => {
+      S.monster.style = sel; me.style = sel; save();
+      rankField(R); openPaddock(R);
+    };
+  };
+  draw();
+}
+
+// ================= 경주 전: 출전표 =================
+function openPaddock(R){
+  const me = R.field.find(m=>m.isMe);
+  const byGate = [...R.field].sort((a,b)=>a.no-b.no);
+  const markCol = mk => mk==='◎'?'#ff6b6b':mk==='○'?'#4da3ff':mk==='▲'?'#5fd38d':'#9097a6';
+  document.getElementById('app').innerHTML = `
+    <div style="max-width:820px;margin:0 auto">
+      <h1>${R.isLeague?'🏆':'🏁'} ${R.title} · ${R.venue} ${R.dName} ${R.D}m</h1>
+      <div class="panel">
+        <h2>출전표</h2>
+        <div style="margin-bottom:10px">${esc(J(me.name,'은','는'))} <b class="acc">${me.pop}번 인기</b> · ${STYLES[me.style]} 작전 · 컨디션 ${COND[me.cond]}</div>
+        <table>
+          <tr><th>번</th><th>이름</th><th>예상</th><th>작전</th><th>컨디션</th><th>인기</th></tr>
+          ${byGate.map(m=>`<tr class="${m.isMe?'me':''}"><td>${m.no}</td><td><span class="sq" style="background:${m.color}"></span>${esc(m.name)}</td>
+            <td>${m.marks.map(mk=>`<span class="mark" style="color:${markCol(mk)}">${mk||'-'}</span>`).join('')}</td>
+            <td>${STYLES[m.style]}</td><td>${COND[m.cond]}</td><td>${m.pop}</td></tr>`).join('')}
+        </table>
+        <div class="dim small" style="margin-top:6px">예상 = 기자 3명의 마크 · ◎ 우승 예상 · ○ 대항 · ▲ 복병 · △ 주의</div>
+        <div style="margin-top:14px;display:flex;justify-content:flex-end"><button class="primary big" id="goBtn">출전!</button></div>
+      </div>
+    </div>`;
+  document.getElementById('goBtn').onclick = () => startRaceView(R);
+}
+
+// ================= 경주 =================
+// 세로 화면용 경주 캔버스 (논리 크기 400 기준, 실제로는 화면 폭에 맞춰 늘어남)
+const W = 400, TOP = 30, MINI = 34, VIEW_M = 48;
+let LANE = 40;
+const TITLE_SEC = 6, GATE_SEC = 6;
+let raf = 0;
+function startRaceView(R){
+  initSim(R);
+  const n = R.runners.length;
+  const app = document.getElementById('app');
+  // 세로 화면 높이를 꽉 채우도록 레인 높이 계산 (해설 3줄 + 버튼 자리는 남김)
+  const scale = app.clientWidth / W;
+  const availH = (app.clientHeight - 210) / scale;
+  LANE = clamp(Math.floor((availH - TOP - 8 - MINI) / n), 28, 64);
+  const H = TOP + n*LANE + 8 + MINI;
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  app.classList.add('racing'); app.scrollTop = 0;
+  app.innerHTML = `
+    <canvas id="cv" width="${W*dpr}" height="${H*dpr}"></canvas>
+    <div id="annLog"></div>
+    <div class="raceBtns">
+      <button id="cheerBtn" class="primary">♥ 응원</button>
+      <button id="spd1" class="on">x1</button><button id="spd2">x2</button><button id="spd4">x4</button>
+      <button id="skipBtn">결과</button>
+    </div>`;
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const me = R.runners.find(r=>r.m.isMe);
+  // 경주 시간 = 우마무스메 1배속 기준 (평균 약 16.8m/s)
+  const avgV = R.runners.reduce((a,r)=>a+(15+r.m.spd*SPD_K)*r.cm,0)/n;
+  const timeScale = (R.D/(avgV*0.955)) / (R.D/16.8);
+  let speed = 1, last = performance.now(), pre = 0, hearts = [], cheers = 0, crowd = [], crowdAcc = 0, closeup = null;
+  const ann = makeAnnouncer(R, me);
+  ann.onFocus = r => { if (pre >= TITLE_SEC + GATE_SEC && !me.done) closeup = { r, t:0 }; };
+
+  function shout(text, mine){
+    const size = mine ? 17 : Math.round(rnd(11, 16));
+    crowd.push({ text, x: W + rnd(0, 60), y: TOP + rnd(14, n*LANE - 4), v: rnd(110, 190) + (mine ? 30 : 0), size,
+                 color: mine ? '#ffcc4d' : pick(['#ffffffdd','#ffffffb0','#ffd6e5','#d6ecff']) });
+    if (crowd.length > 22) crowd.shift(); // 화면이 좁아서 한 번에 떠 있는 개수를 제한
+  }
+  function crowdLine(st, frac){
+    const L = st[0], meN = me.m.name, rank = st.indexOf(me) + 1, rr = pick(R.runners).m.name, late = frac >= 0.68;
+    return pick(['가라!!','와아아아','달려!!','ㄷㄷㄷㄷ','오오오','!!!!',`${meN} 힘내!!`,`${meN}!!!`, rank<=3?`${meN} 간다!!`:`${meN} 따라잡아!!`,
+      `${L.m.name} 그대로!!`,`${rr} 화이팅`,`${rr}!!`, late?'역전 가자!!!':'아직이야', late?'버텨!!!!':'페이스 좋다',
+      late?'말도 안 돼':'오늘 컨디션 좋네', late?'제발제발제발':'두근두근', late?`${meN} 제발!!!`:'ㅋㅋㅋㅋ', late?'으아아아아':'빨라']);
+  }
+
+  const setSpd = (v, id) => { speed = v; ['spd1','spd2','spd4'].forEach(x=>document.getElementById(x).classList.toggle('on', x===id)); };
+  document.getElementById('spd1').onclick = () => setSpd(1,'spd1');
+  document.getElementById('spd2').onclick = () => setSpd(2,'spd2');
+  document.getElementById('spd4').onclick = () => setSpd(4,'spd4');
+  document.getElementById('cheerBtn').onclick = () => { cheers++; shout(pick([`${me.m.name} 힘내!!!`, `가라 ${me.m.name}!!`, `${me.m.name} 최고!!`, '할 수 있어!!']), true);
+    for (let i=0;i<3;i++) hearts.push({x:rnd(-10,10), y:0, vy:rnd(40,70), vx:rnd(-15,15), life:1.2}); };
+  document.getElementById('skipBtn').onclick = () => finish(0);
+
+  let ended = false;
+  function finish(delay){
+    if (ended) return; ended = true;
+    setTimeout(() => {
+      cancelAnimationFrame(raf);
+      while (R.order.length < R.runners.length) stepSim(R, 0.05);
+      document.getElementById('app').classList.remove('racing');
+      showBoard(R, cheers);
+    }, delay);
+  }
+
+  function frame(t){
+    const fdt = Math.min(0.25, (t - last)/1000); last = t;
+    ann.real += fdt;
+    if (pre < TITLE_SEC + GATE_SEC){
+      pre += fdt * speed;
+      ann.pre(pre);
+      if (pre >= TITLE_SEC + GATE_SEC) ann.say('스타트!', 3);
+    } else {
+      let simDt = fdt * timeScale * speed;
+      if (!me.done) while (simDt > 0){ const d = Math.min(0.05, simDt); stepSim(R, d); simDt -= d; }
+      ann.update();
+      // 내 몬스터가 골인하면 해설 마무리 후 착순 게시판으로
+      if (me.done && ann.idle()) finish(1200);
+      // 관중 응원: 막바지일수록 많이
+      if (!me.done){
+        const st = standings(R), frac = st[0].pos / R.D;
+        crowdAcc += fdt * (frac < 0.55 ? 1.2 : frac < 0.68 ? 2.5 : 3 + (frac - 0.68) * 18);
+        while (crowdAcc >= 1){ crowdAcc--; shout(crowdLine(st, frac)); }
+      }
+    }
+    crowd.forEach(c => { c.x -= c.v * fdt; }); crowd = crowd.filter(c => c.x > -400);
+    hearts.forEach(h => { h.y += h.vy*fdt; h.x += h.vx*fdt; h.life -= fdt; }); hearts = hearts.filter(h=>h.life>0);
+    if (closeup){ closeup.t += fdt; if (closeup.t > 2.2) closeup = null; }
+    if (pre < TITLE_SEC) drawTitle(pre / TITLE_SEC);
+    else if (pre < TITLE_SEC + GATE_SEC) drawGate((pre - TITLE_SEC) / GATE_SEC);
+    else draw();
+    raf = requestAnimationFrame(frame);
+  }
+
+  // ---- 타이틀 카드 ----
+  function drawTitle(p){
+    const g = ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#5aa9e6'); g.addColorStop(0.55,'#bfe3ff'); g.addColorStop(0.56,'#3f8f3f'); g.addColorStop(1,'#2a6a2a');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#ffffff22'; for (let i=0;i<5;i++) ctx.fillRect(((i*220 + p*120) % (W+200)) - 100, 40 + i*14, 140, 18);
+    const a = Math.min(1, p*3), s = 0.8 + 0.2*Math.min(1, p*4);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(W/2, H/2 - 20); ctx.scale(s, s);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 34px sans-serif'; ctx.lineWidth = 7; ctx.strokeStyle = '#1d4d1d'; ctx.strokeText(R.title, 0, 0);
+    ctx.fillStyle = '#fff'; ctx.fillText(R.title, 0, 0);
+    ctx.font = 'bold 16px sans-serif'; ctx.lineWidth = 5; ctx.strokeText(`${R.venue} 잔디 ${R.D}m (${R.dName})`, 0, 36);
+    ctx.fillStyle = '#ffe9a8'; ctx.fillText(`${R.venue} 잔디 ${R.D}m (${R.dName})`, 0, 36);
+    ctx.restore(); ctx.lineWidth = 1;
+  }
+  // ---- 게이트 ----
+  function drawGate(p){
+    const trackH = n*LANE;
+    ctx.fillStyle = '#1f3d25'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#0e1015'; ctx.fillRect(0,0,W,TOP);
+    ctx.fillStyle = '#c8ccd6'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${R.venue} · ${R.D}m`, W/2, 22);
+    const gx = W*0.35;
+    R.runners.forEach((r, i) => {
+      const y = TOP + i*LANE;
+      ctx.fillStyle = '#3c4454'; ctx.fillRect(gx - 34, y + 2, 40, LANE - 4);
+      ctx.fillStyle = '#596377'; ctx.fillRect(gx + 4, y + 2, 4, LANE - 4);
+      const sz = r.m.isMe ? LANE*0.7 : LANE*0.6, yy = y + LANE/2;
+      ctx.fillStyle = r.m.color; ctx.fillRect(gx - 26, yy - sz/2, sz, sz);
+      if (r.m.isMe){ ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(gx - 26, yy - sz/2, sz, sz); ctx.lineWidth = 1;
+        ctx.fillStyle = '#ffcc4d'; ctx.textAlign = 'right'; ctx.font = '12px sans-serif'; ctx.fillText(`${r.m.name} ▶`, gx - 40, yy + 4); }
+      ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.font = `bold ${Math.round(sz*0.5)}px sans-serif`; ctx.fillText(r.m.no, gx - 26 + sz/2, yy + sz*0.18);
+    });
+    if (p > 0.55){ ctx.fillStyle = '#ffcc4d'; ctx.font = 'bold 32px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(p > 0.85 ? '...!' : '준비', W*0.72, TOP + trackH/2 + 12); }
+  }
+  function drawRankList(list, lead){
+    const el = document.getElementById('rank'); if (!el) return;
+    el.innerHTML = `<h2>${lead ? '순위' : '출전'}</h2>` + list.map((r,i)=>`<div class="${r.m.isMe?'me':''}"><span>${lead?i+1:r.m.no}. <span class="sq" style="background:${r.m.color}"></span>${esc(r.m.name)}</span><span class="dim small">${lead ? (r.done?'골인':i===0?'선두':'-'+(lead.pos-r.pos).toFixed(1)+'m') : r.m.pop+'번 인기'}</span></div>`).join('');
+  }
+
+  // ---- 경주 ----
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    let camX = clamp(me.pos - VIEW_M*0.45, -8, R.D - VIEW_M*0.8);
+    const X = p => (p - camX) / VIEW_M * W;
+    const trackH = n*LANE;
+    for (let m = Math.floor(camX/10)*10; m < camX+VIEW_M+10; m += 10){
+      ctx.fillStyle = (Math.floor(m/10)%2) ? '#24452a' : '#1f3d25';
+      ctx.fillRect(X(m), TOP, X(m+10)-X(m)+1, trackH);
+    }
+    ctx.strokeStyle = '#ffffff14';
+    for (let i=0;i<=n;i++){ ctx.beginPath(); ctx.moveTo(0, TOP+i*LANE); ctx.lineTo(W, TOP+i*LANE); ctx.stroke(); }
+    ctx.fillStyle = '#0e1015'; ctx.fillRect(0,0,W,TOP);
+    ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    for (let m = Math.ceil(camX/50)*50; m < camX+VIEW_M; m += 50){
+      if (m < 0) continue;
+      ctx.fillStyle = '#ffffff55'; ctx.fillRect(X(m), TOP, 2, trackH);
+      ctx.fillStyle = '#c8ccd6'; ctx.fillText(`남은 ${R.D-m}m`, X(m), 20);
+    }
+    if (X(0) > -10 && X(0) < W){ ctx.fillStyle = '#fff'; ctx.fillRect(X(0)-1, TOP, 3, trackH); }
+    if (X(R.D) < W+10){
+      for (let i=0;i<trackH/8;i++){ ctx.fillStyle = i%2 ? '#000' : '#fff'; ctx.fillRect(X(R.D)-4, TOP+i*8, 4, 8); ctx.fillStyle = i%2 ? '#fff' : '#000'; ctx.fillRect(X(R.D), TOP+i*8, 4, 8); }
+      ctx.fillStyle = '#ffcc4d'; ctx.fillText('GOAL', X(R.D), 22);
+    }
+    R.runners.forEach((r, i) => {
+      const y = TOP + i*LANE + LANE/2, x = X(r.pos), sz = r.m.isMe ? LANE*0.7 : LANE*0.6;
+      ctx.font = '12px sans-serif';
+      if (x < -sz){ ctx.fillStyle = r.m.color; ctx.textAlign = 'left'; ctx.fillText(`◀ ${Math.round(camX - r.pos)}m`, 4, y+4); }
+      else if (x > W + sz){ ctx.fillStyle = r.m.color; ctx.textAlign = 'right'; ctx.fillText(`${Math.round(r.pos - camX - VIEW_M)}m ▶`, W-4, y+4); }
+      else {
+        const bob = r.done || R.t < r.delay ? 0 : Math.sin(R.t*14 + i) * 2;
+        ctx.fillStyle = r.m.color; ctx.fillRect(x - sz, y - sz/2 + bob, sz, sz);
+        if (r.m.isMe){ ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(x - sz, y - sz/2 + bob, sz, sz); ctx.lineWidth = 1; }
+        if (r.blockT > 0){ ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 2; ctx.strokeRect(x - sz - 3, y - sz/2 - 3 + bob, sz+6, sz+6); ctx.lineWidth = 1; }
+        ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.font = `bold ${Math.round(sz*0.5)}px sans-serif`; ctx.fillText(r.m.no, x - sz/2, y + sz*0.18 + bob);
+        ctx.font = '12px sans-serif';
+        if (r.m.isMe){
+          ctx.fillStyle = '#ffcc4d'; ctx.textAlign = 'right'; ctx.fillText(`${r.m.name} ▶`, x - sz - 4, y + 4);
+          const w = 30, f = clamp(r.st / r.st0, 0, 1);
+          ctx.fillStyle = '#0008'; ctx.fillRect(x - sz/2 - w/2, y + sz/2 + 1, w, 3);
+          ctx.fillStyle = f > 0.3 ? '#5fd38d' : '#ff6b6b'; ctx.fillRect(x - sz/2 - w/2, y + sz/2 + 1, w*f, 3);
+          hearts.forEach(h => { ctx.globalAlpha = clamp(h.life,0,1); ctx.fillStyle = '#ff6b9d'; ctx.font = '16px sans-serif'; ctx.textAlign='center'; ctx.fillText('♥', x - sz/2 + h.x, y - sz/2 - h.y); });
+          ctx.globalAlpha = 1; ctx.font = '12px sans-serif';
+        }
+        if (r.late && R.t < 3){ ctx.fillStyle = '#ff6b6b'; ctx.textAlign='left'; ctx.fillText('출발 늦음!', x + 4, y + 4); }
+      }
+    });
+    // 관중 응원
+    ctx.textAlign = 'left';
+    crowd.forEach(c => { ctx.font = `bold ${c.size}px sans-serif`; ctx.lineWidth = 3; ctx.strokeStyle = '#000a'; ctx.strokeText(c.text, c.x, c.y); ctx.fillStyle = c.color; ctx.fillText(c.text, c.x, c.y); });
+    ctx.lineWidth = 1;
+    // 클로즈업 컷 (해설이 언급한 몬스터)
+    const st = standings(R);
+    if (closeup){
+      const r = closeup.r, k = Math.min(1, closeup.t*6, (2.2-closeup.t)*6);
+      const pw = W*0.6, px = W - pw*k, ph = trackH;
+      ctx.fillStyle = '#0e1015ee'; ctx.fillRect(px, TOP, pw, ph);
+      ctx.fillStyle = r.m.isMe ? '#ffcc4d' : '#ffffff44'; ctx.fillRect(px, TOP, 4, ph);
+      const s = Math.min(110, ph - 90), cx = px + pw/2, cy = TOP + ph/2 - 20 + Math.sin(closeup.t*16)*4;
+      ctx.fillStyle = r.m.color; ctx.fillRect(cx - s/2, cy - s/2, s, s);
+      if (r.m.isMe){ ctx.strokeStyle = '#ffcc4d'; ctx.lineWidth = 4; ctx.strokeRect(cx - s/2, cy - s/2, s, s); ctx.lineWidth = 1; }
+      ctx.fillStyle = '#000'; ctx.font = `bold ${Math.round(s*0.4)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText(r.m.no, cx, cy + s*0.14);
+      ctx.fillStyle = r.m.isMe ? '#ffcc4d' : '#fff'; ctx.font = 'bold 17px sans-serif'; ctx.fillText(r.m.name, cx, cy + s/2 + 24);
+      ctx.fillStyle = '#9097a6'; ctx.font = '12px sans-serif'; ctx.fillText(`${st.indexOf(r)+1}번째 · ${STYLES[r.m.style]}`, cx, cy + s/2 + 42);
+    }
+    // 내 순위 크게
+    const myRank = st.indexOf(me) + 1;
+    ctx.textAlign = 'left'; ctx.lineWidth = 6; ctx.strokeStyle = '#000c';
+    ctx.font = 'bold 52px sans-serif'; ctx.strokeText(myRank, 10, TOP + trackH - 8); ctx.fillStyle = myRank <= 3 ? '#ffcc4d' : '#fff'; ctx.fillText(myRank, 10, TOP + trackH - 8);
+    const rw = ctx.measureText(String(myRank)).width;
+    ctx.font = 'bold 20px sans-serif'; ctx.strokeText(` / ${n}`, 10 + rw, TOP + trackH - 10); ctx.fillStyle = '#fff'; ctx.fillText(` / ${n}`, 10 + rw, TOP + trackH - 10);
+    ctx.lineWidth = 1;
+    // 미니맵
+    const my = TOP + trackH + 8;
+    ctx.fillStyle = '#0e1015'; ctx.fillRect(0, my, W, MINI);
+    const mx = p => 20 + p / R.D * (W - 40);
+    ctx.fillStyle = '#3a4050'; ctx.fillRect(20, my + MINI/2 - 2, W-40, 4);
+    ctx.fillStyle = '#ffcc4d'; ctx.fillRect(mx(R.D*0.68), my + 8, 2, MINI-16);
+    ctx.fillStyle = '#fff'; ctx.fillRect(mx(R.D)-1, my + 6, 3, MINI-12);
+    R.runners.forEach(r => { if (!r.m.isMe){ ctx.fillStyle = r.m.color; ctx.fillRect(mx(r.pos)-4, my + MINI/2 - 4, 8, 8); } });
+    ctx.fillStyle = me.m.color; ctx.fillRect(mx(me.pos)-6, my + MINI/2 - 6, 12, 12);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(mx(me.pos)-6, my + MINI/2 - 6, 12, 12); ctx.lineWidth = 1;
+    drawRankList(st, st[0]);
+  }
+  raf = requestAnimationFrame(t => { last = t; frame(t); });
+}
+
+// ================= 해설 (중계 + 해설 두 사람) =================
+function makeAnnouncer(R, me){
+  const A = { real:0, lastSay:-99, lastRankSay:-99, lastLeaderSay:-99, lastFinal:-99, lastAsk:-99, flags:{}, recent:[], prevRank:null, lastLeader:null, saidLeader:null, hist:[], histT:-99, queue:[], log:[] };
+  const D = R.D, n = R.runners.length;
+  const N = r => r.m.name;
+  const fav = () => R.runners.find(r => r.m.pop === 1);
+
+  // 화면에는 최근 3줄만 (새 줄이 아래에서 밀고 올라옴)
+  function pushFeed(text, prio, who){
+    const l = document.getElementById('annLog'); if (!l) return;
+    const d = document.createElement('div');
+    d.className = 'ln p' + prio;
+    d.innerHTML = `<span class="who ${who==='해설'?'h':''}">${who}</span>${esc(text)}`;
+    l.append(d);
+    while (l.children.length > 3) l.firstChild.remove();
+  }
+  // prio: 0 채움말 / 1 일반 / 2 중요 / 3 즉시
+  A.say = (text, prio = 1, who = '중계', focus = null) => {
+    const gap = [1.0, 0.7, 0.4, 0][prio];
+    if (A.real - A.lastSay < gap) return false;
+    A.lastSay = A.real;
+    A.log.push(text);
+    pushFeed(text, prio, who);
+    if (focus && A.onFocus) A.onFocus(focus);
+    return true;
+  };
+  A.once = (key, text, prio, who, focus) => { if (A.flags[key]) return false; if (A.say(text, prio, who, focus)) { A.flags[key] = true; return true; } return false; };
+  A.later = (sec, text, who = '해설', focus = null) => { const lastAt = A.queue.length ? A.queue[A.queue.length-1].at : A.real; A.queue.push({ at: Math.max(lastAt, A.real) + sec, text, who, focus }); };
+  A.idle = () => A.queue.length === 0;
+  function runQueue(){ if (A.queue.length && A.queue[0].at <= A.real){ const q = A.queue.shift(); A.say(q.text, 3, q.who, q.focus); } }
+
+  // 숫자만 다른 멘트는 같은 멘트로 보고 최근 12줄 안에서는 다시 고르지 않음
+  function pickLine(lines){
+    lines = lines.filter(Boolean).map(x => [x, x[0].replace(/[\d.]+/g, '#')]);
+    const fresh = lines.filter(([,k]) => !A.recent.includes(k));
+    const pool = fresh.length ? fresh : lines;
+    return pool[Math.floor(Math.random()*pool.length)];
+  }
+  function remember(k){ A.recent.unshift(k); A.recent = A.recent.slice(0, 12); }
+  // 멘트 = [텍스트, 화자, 클로즈업할 몬스터]
+  function otherLines(){
+    const st = A.st; if (!st) return [];
+    const r = pick(st.filter(x => x !== me)), i = st.indexOf(r) + 1, f = r.st / r.st0;
+    return [
+      [`${N(r)}, ${i}번째에서 ${pick(['차분하게 달립니다','기회를 노립니다','힘을 아끼고 있습니다','안쪽에 붙어 달립니다','바깥쪽으로 빠져나옵니다','앞의 몬스터를 바짝 쫓습니다'])}.`, '중계', r],
+      [`${N(r)}의 ${STYLES[r.m.style]} 작전, 통할 것인가!`, '중계', r],
+      [f < 0.3 ? `${N(r)}, 표정이 굳었네요. 힘들어 보입니다.` : `${N(r)}, 발놀림이 가볍네요.`, '해설', r],
+      [i === st.length ? `최후방은 ${N(r)}. 아직 포기하지 않았습니다!` : `${N(r)}, 현재 ${i}번째.`, '중계', r],
+    ];
+  }
+  function filler(lines){
+    if (A.real - A.lastSay < 1.0) return;
+    const [[t, who, focus], k] = pickLine(lines.concat(otherLines()));
+    if (A.say(t, 0, who, focus)) remember(k);
+  }
+
+  // 타이틀·게이트 구간 (pre: 경과 초)
+  A.pre = (p) => {
+    const f = fav();
+    A.once('t1', `${R.venue}, 잔디 ${D}m. ${R.title}입니다.`, 3, '중계');
+    if (p > 2.5) A.once('t2', `오늘은 ${n}마리의 몬스터가 도전합니다.`, 3, '중계');
+    if (p > TITLE_SEC) A.once('g1', `각 몬스터, 게이트 안으로 들어갑니다.`, 3, '중계');
+    if (p > TITLE_SEC + 1.6) A.once('g2', f.m.isMe ? `1번 인기는 우리 ${N(me)}! 기대가 크네요.` : `1번 인기는 ${N(f)}. 몸 상태도 좋아 보이네요.`, 3, '해설');
+    if (p > TITLE_SEC + 3.4 && !f.m.isMe) A.once('g3', `우리 ${J(N(me),'은','는')} ${me.m.pop}번 인기, ${STYLES[me.m.style]} 작전입니다.`, 3, '중계');
+  };
+
+  A.update = () => {
+    runQueue();
+    const st = standings(R); A.st = st;
+    const L = st[0], frac = L.pos / D, rank = st.indexOf(me) + 1, rem = Math.max(0, Math.round(D - L.pos));
+    const gapLead = L.pos - me.pos;
+
+    // 결승
+    if (R.order.length){
+      if (!A.flags.win){
+        A.flags.win = true;
+        const w = R.order[0], s2 = st[1];
+        const close = s2 && (s2.done ? s2.ft - w.ft < 0.15 : (D - s2.pos) < 2.5);
+        if (close){
+          A.say(`${J(N(w),'과','와')} ${N(s2)}, 거의 동시에 결승선! 사진 판정입니다!`, 3, '중계', w);
+          A.later(2.0, w === me ? `1착은 ${N(me)}!!! 우리 ${J(N(me),'이','가')} 해냈습니다!!!` : `1착은 ${N(w)}!${w.m.pop >= 5 ? ' 대이변입니다!' : ''}`, '중계', w);
+        } else A.say(w === me ? `${N(me)}!!! 1착으로 골인!!! 우승입니다!!!` : `${N(w)}, 1착으로 골인!${w.m.pop >= 5 ? ' 대이변!' : ''}`, 3, '중계', w);
+      }
+      if (me.done && !A.flags.meFin){
+        A.flags.meFin = true;
+        const place = R.order.indexOf(me) + 1;
+        if (place > 1) A.later(1.6, place <= 3 ? `${N(me)}, ${place}착! 잘 싸웠습니다!` : place <= n/2 ? `${N(me)}, ${place}착으로 골인. 아쉽네요!` : `${N(me)}, ${place}착... 다음 경주를 기약합니다.`, '중계', me);
+        A.later(1.6, place === 1 ? '훌륭한 달리기였습니다. 앞으로가 기대되네요!' : place <= 3 ? '좋은 내용이었어요. 다음엔 정상도 노려볼 만합니다.' : '경험이 쌓이면 분명 달라질 거예요.', '해설');
+      }
+      return;
+    }
+
+    // 사건
+    for (const ev of R.events.splice(0)){
+      const r = ev.r, top = st.indexOf(r) < 4;
+      if (ev.type === 'out'){
+        if (r === me) A.say(`아앗, ${J(N(me),'이','가')} 힘이 빠졌다! 버텨라!`, 2, '중계', me);
+        else if (top && frac > 0.4) A.say(`${N(r)}, 발걸음이 무거워졌습니다!`, 1, '중계', r);
+      } else if (ev.type === 'early' && (r === me || top)){
+        A.say(`${N(r)}, 벌써 스퍼트를 건다!`, 2, '중계', r);
+        A.later(1.0, r === me ? '조금 이른 것 같은데요... 끝까지 버틸 수 있을까요?' : '너무 이르지 않나요? 승부수일까요.', '해설', r);
+      } else if (ev.type === 'block' && (r === me || top)){
+        A.say(r === me ? `${N(me)}, 앞이 막혔다! 빠져나갈 틈이 없다!` : `${N(r)}, 앞이 막혔습니다!`, 2, '중계', r);
+      } else if (ev.type === 'free' && r === me){
+        A.say(`${N(me)}, 틈을 찾아 빠져나왔습니다!`, 2, '중계', me);
+      }
+    }
+    // 출발
+    const late = R.runners.find(r => r.late);
+    if (late && R.t > 0.8 && R.t < 5) A.once('late', late === me ? `앗! ${N(me)}, 출발이 늦었다!` : `${N(late)}, 출발이 조금 늦었습니다.`, late === me ? 2 : 1, '중계', late);
+    if (R.t > 4) A.once('e1', `선두로 나선 것은 ${N(st[0])}! 이어서 ${N(st[1])}, 그리고 ${N(st[2])}.`, 1, '중계', st[0]);
+    if (R.t > 9 && A.once('e2', `우리 ${J(N(me),'은','는')} ${rank}번째.`, 1, '중계', me)){
+      A.later(1.0, { front: rank <= 2 ? '계획대로 앞에서 끌고 가네요.' : '앞으로 나가지 못했어요. 괜찮을까요?',
+                     lead: rank <= 4 ? '선두권에 잘 붙었네요.' : '조금 뒤에서 자리를 잡았네요.',
+                     mid: '중간에서 기회를 엿보고 있습니다.', back: '뒤에서 힘을 모으고 있어요.' }[me.m.style], '해설');
+    }
+    for (const r of [1000, 600]) if ((D - r) / D < 0.6 && L.pos >= D - r) A.once('m'+r, `선두 ${N(L)}, 남은 ${r}m 지점을 통과!`, 1, '중계', L);
+    if (frac >= 0.55) A.once('c3', `3코너에 들어갑니다! ${rank <= 3 ? `${N(me)}, 좋은 위치!` : `${J(N(me),'은','는')} ${rank}번째, 슬슬 움직여야 합니다!`}`, 2, '중계', me);
+    if (frac >= 0.63) A.once('c4', `4코너를 돌아 최후의 직선으로!`, 2, '중계');
+    if (frac >= 0.68 && A.once('str', `최후의 직선! 선두는 ${N(L)}! ${me === L ? `우리 ${J(N(me),'이','가')} 선두다!` : `${J(N(me),'은','는')} ${rank}번째!`}`, 2, '중계', L))
+      A.later(0.9, '승부처입니다! 여기서부터 진짜 승부예요!', '해설');
+    if (rem <= 400) A.once('m400', `남은 400m!`, 2, '중계');
+    if (rem <= 200) A.once('m200', `남은 200m! ${rank <= 3 ? `${N(me)}, 힘내라!` : '선두 다툼이 치열합니다!'}`, 2, '중계', rank <= 3 ? me : L);
+
+    // 내 순위 변화
+    if (A.prevRank != null && rank !== A.prevRank && A.real - A.lastRankSay > 2.5 && R.t > 6){
+      const lateR = frac > 0.6;
+      if (rank < A.prevRank){
+        const passed = st[rank];
+        if (A.say(rank === 1 ? `${N(me)}, 선두로 올라섰다!!` : lateR ? `${N(me)} 온다! ${J(N(passed),'을','를')} 제쳤다! ${rank}번째!` : `${N(me)}, ${J(N(passed),'을','를')} 제치고 ${rank}번째로.`, lateR ? 2 : 1, '중계', me)) A.lastRankSay = A.real;
+      } else if (lateR || A.prevRank <= 3){
+        const passer = st[rank - 2];
+        if (A.say(`${J(N(passer),'이','가')} ${J(N(me),'을','를')} 따라잡습니다!`, lateR ? 2 : 1, '중계', passer)) A.lastRankSay = A.real;
+      }
+    }
+    A.prevRank = rank;
+    // 선두 교체
+    if (!A.saidLeader && frac > 0.05) A.saidLeader = L;
+    if (A.saidLeader && L !== A.saidLeader && L === A.lastLeader && frac > 0.12 && frac < 0.68 && A.real - A.lastLeaderSay > 6){
+      if (A.say(L === me ? `선두가 바뀝니다! 우리 ${J(N(me),'이','가')} 앞으로!` : `선두가 바뀝니다! ${J(N(L),'이','가')} 앞으로 나섭니다!`, 1, '중계', L)){ A.lastLeaderSay = A.real; A.saidLeader = L; }
+    }
+    A.lastLeader = L;
+    // 누가 올라오는지
+    if (A.real - A.histT > 2){ A.histT = A.real; A.hist.unshift(new Map(st.map((r,i)=>[r,i]))); A.hist = A.hist.slice(0, 4); }
+    let riser = null, rise = 1;
+    if (A.hist.length >= 3){ for (const [r,i] of A.hist[2]){ const d = i - st.indexOf(r); if (d > rise){ rise = d; riser = r; } } }
+
+    // 막판
+    if (frac >= 0.68 && A.real - A.lastFinal > 0.75){
+      const lines = [];
+      if (st[1] && L.pos - st[1].pos < 1.5) lines.push([`${J(N(L),'과','와')} ${N(st[1])}, 나란히! 나란히!`, '중계', st[1]]);
+      if (rank <= 3 && frac > 0.8) lines.push([`${N(me)} 온다! ${N(me)} 온다!`, '중계', me], [`${N(me)}, 조금만 더!`, '해설', me]);
+      if (rank > 3 && rank <= 5) lines.push([`${N(me)}, ${rank}번째에서 필사적으로 쫓아갑니다!`, '중계', me]);
+      if (rank > 5) lines.push([`${N(me)}, ${rank}번째... 여기서 기적이 일어날까!`, '중계', me]);
+      if (riser && riser !== me) lines.push([`바깥쪽에서 ${J(N(riser),'이','가')} 무섭게 올라옵니다!`, '중계', riser]);
+      lines.push([`${N(L)}, 버틸 수 있는가! 남은 ${rem}m!`, '중계', L], [`선두는 여전히 ${N(L)}! 남은 ${rem}m!`, '중계', L], [`${N(st[1])}, 선두 ${J(N(L),'을','를')} 쫓는다!`, '중계', st[1]]);
+      const [[t, who, focus], k] = pickLine(lines);
+      if (A.say(t, 2, who, focus)){ A.lastFinal = A.real; remember(k); }
+      return;
+    }
+
+    // 조용한 구간: 채움 멘트 + 가끔 중계↔해설 주고받기
+    if (R.t < 4) return;
+    const f = me.st / me.st0, expect = (1 - frac) * 0.95;
+    const stam = [f - expect > 0.12 ? `${N(me)}, 아직 여유가 있어 보이네요.` : f - expect < -0.12 ? `${N(me)}, 숨이 거칠어졌어요... 괜찮을까요?` : `${N(me)}, 페이스를 잘 지키고 있어요.`, '해설', me];
+    if (frac > 0.2 && frac < 0.62 && A.real - A.lastAsk > 18 && A.real - A.lastSay >= 1.0){
+      if (A.say(`${N(L)}, 선두를 지키며 레이스를 이끕니다. 이 전개는 어떻게 보십니까?`, 1, '중계', L)){
+        A.lastAsk = A.real;
+        A.later(1.4, rank <= 3 ? `${N(me)}도 좋은 자리예요. 이대로라면 충분히 노려볼 만합니다.` : (me.m.style === 'back' || me.m.style === 'mid') ? `${J(N(me),'은','는')} 아직 힘을 아끼고 있어요. 승부는 직선에서죠.` : `${N(me)}, 조금 힘든 흐름이네요. 여기서 버텨야 합니다.`, '해설', me);
+        return;
+      }
+    }
+    const spread = L.pos - st[st.length-1].pos, f1 = fav(), favRank = st.indexOf(f1) + 1;
+    const best = STATS.reduce((a,b) => me.m[b[0]] > me.m[a[0]] ? b : a)[1];
+    if (frac < 0.3) filler([
+      [`선두 ${N(L)}, ${(L.pos - st[1].pos).toFixed(1)}m 뒤에 ${N(st[1])}.`, '중계', L],
+      [`우리 ${J(N(me),'은','는')} ${rank}번째, 선두와 ${gapLead.toFixed(1)}m.`, '중계', me],
+      [spread > 15 ? `대열이 ${Math.round(spread)}m 정도로 길게 늘어섰네요.` : `대열이 촘촘하게 뭉쳐 있네요.`, '해설'],
+      f1 !== me && f1 !== L ? [`1번 인기 ${J(N(f1),'은','는')} ${favRank}번째에 자리하고 있습니다.`, '중계', f1] : null,
+      stam,
+    ]);
+    else if (frac < 0.55) filler([
+      [`${N(me)}, 선두와 ${gapLead.toFixed(1)}m 차이. 아직 승부는 모릅니다!`, '중계', me],
+      stam,
+      [`후방에는 ${N(st[st.length-1])}, 아직 움직이지 않습니다.`, '중계', st[st.length-1]],
+      [`여기서부터 ${N(me)}의 ${J(best,'이','가')} 빛을 발할 수 있을까요?`, '해설', me],
+      [L.st / L.st0 < 0.4 ? `선두 ${N(L)}, 페이스가 너무 빨랐나요? 힘이 떨어지고 있어요.` : `선두 ${N(L)}, 아직 힘이 남아 있네요.`, '해설', L],
+      riser ? [`${J(N(riser),'이','가')} 조금씩 순위를 끌어올리고 있습니다.`, '중계', riser] : null,
+    ]);
+    else filler([
+      ['순위가 요동치기 시작합니다!', '중계'],
+      [`${N(me)}, 지금 ${rank}번째! 여기서 승부를 걸어야 해요!`, '해설', me],
+      stam,
+      riser ? [`${J(N(riser),'이','가')} 바깥쪽에서 올라온다!`, '중계', riser] : null,
+    ]);
+  };
+  return A;
+}
+
+// ================= 골인 후: 착순 게시판 → 우승 연출 → 결과 =================
+function showBoard(R, cheers){
+  const order = R.order, me = order.find(r=>r.m.isMe), place = order.indexOf(me) + 1;
+  const top = order.slice(0, 3);
+  const ann = [`1착 ${top[0].m.no}번 ${top[0].m.name}!`, `2착 ${top[1].m.no}번 ${top[1].m.name}, 3착 ${top[2].m.no}번 ${top[2].m.name}.`];
+  if (place > 3) ann.push(`${J(me.m.name,'은','는')} ${place}착이었습니다.`);
+  document.getElementById('app').innerHTML = `
+    <div style="max-width:820px;margin:0 auto">
+      <h1>${R.isLeague?'🏆':'🏁'} ${R.title} · ${R.venue} ${R.D}m</h1>
+      <div class="board">
+        <div class="head"><span>${esc(R.venue)} · ${R.D}m</span><span class="lamp" id="lamp">확정</span></div>
+        ${top.map((r,i)=>`<div class="rowb" id="rb${i}"><span class="pl">${i+1}착</span>
+          <span class="no ${r.m.isMe?'me':''}" style="background:${r.m.color}">${r.m.no}</span>
+          <span style="font-size:18px;flex:1">${esc(r.m.name)}</span>
+          <span class="mg">${i ? marginText(r.ft - order[i-1].ft) : raceTime(order[0].ft)}</span></div>`).join('')}
+        ${place > 3 ? `<div class="rowb" id="rb3" style="font-size:18px"><span class="pl" style="font-size:16px">${place}착</span><span class="no me" style="background:${me.m.color};width:40px;height:34px">${me.m.no}</span><span>${esc(me.m.name)}</span></div>` : ''}
+      </div>
+      <div id="annLog" style="margin:10px auto"></div>
+      <div style="text-align:center"><button id="nextBtn">다음 ▶</button></div>
+    </div>`;
+  const pushLine = (t) => { const l = document.getElementById('annLog'); if (!l) return; const d = document.createElement('div'); d.className = 'ln p2'; d.innerHTML = `<span class="who">중계</span>${esc(t)}`; l.append(d); while (l.children.length > 3) l.firstChild.remove(); };
+  const timers = [];
+  const at = (ms, fn) => timers.push(setTimeout(fn, ms));
+  [0,1,2,3].forEach(i => at(500 + i*600, () => { const e = document.getElementById('rb'+i); if (e) e.classList.add('show'); }));
+  at(2600, () => document.getElementById('lamp')?.classList.add('on'));
+  ann.forEach((t,i) => at(700 + i*1700, () => pushLine(t)));
+  const next = () => { timers.forEach(clearTimeout); place <= 3 ? showPose(R, cheers, place) : showResult(R, cheers); };
+  at(6000, next);
+  document.getElementById('nextBtn').onclick = next;
+}
+function showPose(R, cheers, place){
+  const me = R.order.find(r=>r.m.isMe).m;
+  document.getElementById('app').innerHTML = `
+    <div class="pose">
+      <div class="mon" style="background:${me.color}"></div>
+      <div class="txt">${place}착!</div>
+      <div style="font-size:20px;margin-top:8px">${esc(me.name)}${place===1 ? ' 우승!!' : ' 잘했어!'}</div>
+      <div style="margin-top:24px"><button id="nextBtn">다음 ▶</button></div>
+    </div>`;
+  const t = setTimeout(() => showResult(R, cheers), 4000);
+  document.getElementById('nextBtn').onclick = () => { clearTimeout(t); showResult(R, cheers); };
+}
+function showResult(R, cheers){
+  if (R.resultShown) return; R.resultShown = true;
+  const order = R.order;
+  const me = order.find(r=>r.m.isMe);
+  const place = order.indexOf(me) + 1;
+  const mult = (R.isLeague ? 3 : 1) * (1 + R.cls*0.5);
+  const gold = Math.round((PLACE_GOLD[place-1]||5) * mult);
+  const pts = (PLACE_PTS[place-1]||0) * (R.isLeague ? 2 : 1);
+  const statGain = {};
+  const times = place === 1 ? 3 : place <= 3 ? 2 : 1;
+  for (let i=0;i<times;i++){ const k = pick(STATS)[0]; const g = rnd(2,5)*(1+R.cls*0.3); S.monster[k] += g; statGain[k] = (statGain[k]||0) + g; }
+  S.gold += gold; S.pts += pts;
+  S.rec.races++; if (place===1) S.rec.wins++; if (place<=3) S.rec.top3++;
+  if (R.isLeague && place===1) S.rec.trophies++;
+  const oldCond = S.cond, oldFat = S.fatigue;
+  S.fatigue = Math.min(100, S.fatigue + 10);
+  const roll = Math.random();
+  if (place === 1 && roll < 0.5) S.cond = Math.min(4, S.cond+1);
+  else if (roll < 0.2) S.cond = Math.min(4, S.cond+1);
+  else if (roll < 0.45) S.cond = Math.max(0, S.cond-1);
+  let promo = '';
+  const oldCls = S.cls;
+  if (S.pts >= PROMOTE_PTS && S.cls < CLASSES.length-1){ S.cls++; S.pts = 0; promo = `🎉 ${CLASSES[S.cls].n} 클래스로 승급했어요! 상대가 강해져요.`; }
+  const t = new Date(now() - (S.clockOffset||0));
+  S.log.unshift(`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')} ${R.isLeague?'🏆':''}${R.title} ${R.D}m — <b>${place}착</b> (${me.m.pop}번 인기) +${gold}G`);
+  S.log = S.log.slice(0, 20);
+  save();
+
+  const winTime = order[0].ft;
+  const headline = place === 1 ? (me.m.pop >= 4 ? '대이변!! 우승!!!' : '우승!!!') : place <= 3 ? `${place}착! 잘했어요` : `${place}착... 다음엔 꼭!`;
+  document.getElementById('app').innerHTML = `
+    <h1>${R.isLeague?'🏆':'🏁'} ${R.title} · ${R.venue} ${R.D}m 결과</h1>
+    <div class="row">
+      <div class="col">
+        <div class="panel" style="text-align:center">
+          <div class="mon" style="background:${me.m.color};margin:0 auto 10px;width:90px;height:90px"></div>
+          <div style="font-size:26px;font-weight:bold" class="${place===1?'acc':''}">${headline}</div>
+          <div class="dim">${esc(me.m.name)} · ${me.m.pop}번 인기 → ${place}착 · 응원 ${cheers}번</div>
+          <div style="margin-top:12px">+${gold}G · 승급 포인트 +${pts}</div>
+          <div class="small" style="margin-top:4px">${Object.entries(statGain).map(([k,g])=>`${STAT_NAME[k]} +${g.toFixed(1)}`).join(' · ')}</div>
+          <div class="small" style="margin-top:4px">컨디션 ${COND[oldCond]} → <b>${COND[S.cond]}</b> · 피로 ${fmt(oldFat)} → ${fmt(S.fatigue)}</div>
+          ${promo ? `<div style="margin-top:10px" class="acc">${promo}</div>` : ''}
+        </div>
+        <div class="panel">
+          <h2>클래스</h2>
+          <div class="ladder">${[...CLASSES].map((c,i)=>({c,i})).reverse().map(({c,i})=>`<div class="${i===S.cls?'cur':''}"><span>${c.n}</span><span>${i===S.cls ? (i<CLASSES.length-1 ? `승급 포인트 ${S.pts}/${PROMOTE_PTS}` : '최고 클래스') : i<S.cls ? '통과' : ''}</span></div>`).join('')}</div>
+          ${S.cls !== oldCls ? '<div class="acc small" style="margin-top:6px">▲ UP!</div>' : ''}
+        </div>
+        <div style="text-align:center"><button class="primary big" id="homeBtn">경주 화면으로</button></div>
+      </div>
+      <div class="col">
+        <div class="panel">
+          <h2>착순표</h2>
+          <table><tr><th>착</th><th>번</th><th>이름</th><th>작전</th><th>인기</th><th>차이</th></tr>
+            ${order.map((r,i)=>`<tr class="${r.m.isMe?'me':''}"><td>${i+1}</td><td>${r.m.no}</td><td><span class="sq" style="background:${r.m.color}"></span>${esc(r.m.name)}</td><td>${STYLES[r.m.style]}</td><td>${r.m.pop}</td><td>${i===0?raceTime(r.ft):marginText(r.ft-order[i-1].ft)}</td></tr>`).join('')}
+          </table>
+        </div>
+      </div>
+    </div>`;
+  document.getElementById('homeBtn').onclick = () => { race = null; screen = 'hub'; render(); };
+}
+
+// ================= 시작 =================
+S = load();
+migrate();
+if (S && S.monster){
+  const r = tickIdle(); save();
+  render();
+  if (r) showAwayReport(r);
+} else render();
+setInterval(updateLive, 1000);
+</script>
+</body>
+</html>
