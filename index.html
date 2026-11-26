@@ -661,7 +661,8 @@ function openPaddock(R){
 // ================= 경주 =================
 // 세로 화면용 경주 캔버스 (논리 크기 400 기준, 실제로는 화면 폭에 맞춰 늘어남)
 // 맨 위부터: 거리 표시줄(RULER) → 컷인 띠(CUT_H) → 트랙(TOP부터) → 미니맵
-const W = 400, RULER = 30, CUT_H = 56, TOP = RULER + CUT_H, MINI = 34, VIEW_M = 48, CUT_SEC = 2.5;
+// VIEW_M = 화면 폭에 보이는 거리(m). 작을수록 트랙이 늘어나 빨라 보임 (48 → 32: 1.5배 빠르게 보임, 경주 시간은 그대로)
+const W = 400, RULER = 30, CUT_H = 56, TOP = RULER + CUT_H, MINI = 34, VIEW_M = 32, CUT_SEC = 2.5;
 let LANE = 40;
 const TITLE_SEC = 6, GATE_SEC = 6;
 let raf = 0;
@@ -815,10 +816,11 @@ function startRaceView(R){
     for (let i=0;i<=n;i++){ ctx.beginPath(); ctx.moveTo(0, TOP+i*LANE); ctx.lineTo(W, TOP+i*LANE); ctx.stroke(); }
     ctx.fillStyle = '#0e1015'; ctx.fillRect(0,0,W,TOP);
     ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
-    for (let m = Math.ceil(camX/50)*50; m < camX+VIEW_M; m += 50){
+    for (let m = Math.ceil(camX/25)*25; m < camX+VIEW_M; m += 25){
       if (m < 0) continue;
-      ctx.fillStyle = '#ffffff55'; ctx.fillRect(X(m), TOP, 2, trackH);
-      ctx.fillStyle = '#c8ccd6'; ctx.fillText(`남은 ${R.D-m}m`, X(m), 20);
+      const major = m % 50 === 0;
+      ctx.fillStyle = major ? '#ffffff55' : '#ffffff22'; ctx.fillRect(X(m), TOP, 2, trackH);
+      ctx.fillStyle = '#c8ccd6'; if (major) ctx.fillText(`남은 ${R.D-m}m`, X(m), 20);
     }
     if (X(0) > -10 && X(0) < W){ ctx.fillStyle = '#fff'; ctx.fillRect(X(0)-1, TOP, 3, trackH); }
     if (X(R.D) < W+10){
