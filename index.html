@@ -8,12 +8,12 @@
   :root { --bg:#14161c; --panel:#1e222b; --line:#2e3340; --text:#e8e8ec; --dim:#9097a6; --acc:#ffcc4d; --good:#5fd38d; --bad:#ff6b6b; }
   * { box-sizing:border-box; }
   html, body { height:100%; }
-  body { margin:0; background:#07080a; color:var(--text); font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif; font-size:14px;
-         display:flex; justify-content:center; -webkit-tap-highlight-color:transparent; }
-  /* 9:16 세로 화면. 휴대폰에서는 화면 전체, PC에서는 가운데 휴대폰 모양 프레임 */
-  #app { --appw:min(100vw, calc(100vh * 9 / 16)); width:var(--appw); height:100vh; overflow-y:auto; overflow-x:hidden;
-         padding:12px 12px 64px; background:var(--bg); position:relative; }
-  @supports (height:100dvh) { #app { --appw:min(100vw, calc(100dvh * 9 / 16)); height:100dvh; } }
+  body { margin:0; background:#000; color:var(--text); font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif; font-size:14px;
+         overflow:hidden; -webkit-tap-highlight-color:transparent; }
+  /* 화면 해상도 720×1280 고정. 내부 좌표는 360×640 (×2 = 720×1280)이고, 기기 화면에 맞춰 통째로 확대/축소함 (남는 곳은 검은 여백) */
+  #stage { position:absolute; left:0; top:0; width:360px; height:640px; transform-origin:0 0; overflow:hidden; background:var(--bg); }
+  #app { width:100%; height:100%; overflow-y:auto; overflow-x:hidden; padding:12px 12px 64px; position:relative; scrollbar-width:none; }
+  #app::-webkit-scrollbar { display:none; }
   #app > div { max-width:none !important; }
   h1 { font-size:20px; margin:0 0 12px; display:flex; align-items:center; gap:10px; }
   h2 { font-size:15px; margin:0 0 10px; color:var(--acc); }
@@ -42,27 +42,29 @@
   td, th { padding:6px; border-bottom:1px solid var(--line); text-align:left; }
   tr.me td { background:#3a3220; font-weight:bold; }
   .sq { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; margin-right:4px; }
-  #modal { position:fixed; inset:0; background:#000a; display:flex; align-items:center; justify-content:center; z-index:9; }
-  #modal .panel { width:min(92vw, 380px); max-height:90vh; overflow:auto; }
+  #modal { position:absolute; inset:0; background:#000a; display:flex; align-items:center; justify-content:center; z-index:9; }
+  #modal .panel { width:92%; max-height:90%; overflow:auto; }
   .cands { display:flex; flex-direction:column; gap:10px; }
-  .cand { cursor:pointer; padding:8px 10px; }
-  .cand .mon { width:44px; height:44px; }
-  .cand .stat { margin:2px 0; font-size:12px; }
-  .cand .bar { height:8px; }
+  .cand { cursor:pointer; padding:6px 10px; }
+  .cand .mon { width:34px; height:34px; border-width:2px; }
+  .cand .stat { margin:0; font-size:11px; grid-template-columns:52px 1fr 30px; line-height:1.35; }
+  .cand .bar { height:6px; }
+  .cands { gap:6px !important; }
   .cand.sel { outline:2px solid var(--acc); }
   input[type=text] { background:#0e1015; color:var(--text); border:1px solid #444b5c; border-radius:6px; padding:7px 10px; font:inherit; }
   .small { font-size:12px; }
   /* 홈 */
-  .homeMon { width:min(46vw, 180px); height:min(46vw, 180px); border-radius:22px; margin:10px auto 16px; border:4px solid #fff3; animation:breathe 2.4s ease-in-out infinite; }
+  .homeMon { width:160px; height:160px; border-radius:22px; margin:10px auto 16px; border:4px solid #fff3; animation:breathe 2.4s ease-in-out infinite; }
   @keyframes breathe { 50% { transform:translateY(-6px) scale(1.02); } }
   .modeGrid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
-  .modeGrid button { padding:14px 6px; text-align:center; }
+  .modeGrid button { padding:8px 6px; text-align:center; }
+  .train .panel { padding:10px 12px; }
+  .train .stat { margin:3px 0; }
+  .train h2 { margin-bottom:6px; }
   .modeGrid button small { display:block; color:var(--dim); font-size:11px; margin-top:4px; }
-  #gear { position:fixed; right:calc((100vw - var(--appw, 100vw)) / 2 + 10px); bottom:10px; opacity:.5; font-size:12px; z-index:7; }
+  #gear { position:absolute; right:10px; bottom:10px; opacity:.5; font-size:12px; z-index:7; }
   #gear:hover { opacity:1; }
-  #debugBox { position:fixed; right:calc((100vw - var(--appw, 100vw)) / 2 + 10px); bottom:48px; z-index:8; }
-  body { --appw:min(100vw, calc(100vh * 9 / 16)); }
-  @supports (height:100dvh) { body { --appw:min(100vw, calc(100dvh * 9 / 16)); } }
+  #debugBox { position:absolute; right:10px; bottom:48px; z-index:8; }
   /* 작전 선택 */
   .styleGrid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
   .styleGrid button { padding:18px 8px; font-size:18px; }
@@ -107,8 +109,10 @@
 </style>
 </head>
 <body>
-<div id="app"></div>
-<div id="modalRoot"></div>
+<div id="stage">
+  <div id="app"></div>
+  <div id="modalRoot"></div>
+</div>
 <script>
 // ================= 상수 =================
 const SAVE_KEY = 'monster_racing_proto_v1';
@@ -407,11 +411,11 @@ function renderCreate(){
           ${STATS.map(([k,l,col])=>`<div class="stat"><span>${l}</span><div class="bar"><i style="width:${c[k]/1.5}%;background:${col}"></i></div><span>${c[k]}</span></div>`).join('')}
         </div>`).join('')}
       </div>
-      <div style="margin-top:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        이름 <input type="text" id="nameIn" maxlength="10" value="${esc(cands[candSel].name)}">
+      <div style="margin-top:10px;display:flex;gap:6px;align-items:center">
+        이름 <input type="text" id="nameIn" maxlength="10" value="${esc(cands[candSel].name)}" style="flex:1;min-width:0">
         <button id="reroll">다시 뽑기</button>
-        <button class="primary big" id="startBtn">이 몬스터로 시작</button>
       </div>
+      <button class="primary big" id="startBtn" style="width:100%;margin-top:8px">이 몬스터로 시작</button>
     </div>`;
   document.querySelectorAll('[data-cand]').forEach(el => el.onclick = () => { candSel = +el.dataset.cand; renderCreate(); });
   document.getElementById('reroll').onclick = () => { cands = null; candSel = 0; renderCreate(); };
@@ -459,7 +463,7 @@ function renderTrain(){
   const m = S.monster, c = CLASSES[S.cls], nextC = CLASSES[Math.min(S.cls+1, CLASSES.length-1)];
   const barMax = nextC.avg * 1.4;
   document.getElementById('app').innerHTML = `
-    <div style="max-width:720px;margin:0 auto">
+    <div class="train">
       ${header('💪 육성', true)}
       <div class="panel">
         <h2>능력치</h2>
@@ -467,22 +471,21 @@ function renderTrain(){
           <div class="bar"><i id="bar_${k}" style="width:${Math.min(100,m[k]/barMax*100)}%;background:${col}"></i><b style="left:${c.avg/barMax*100}%"></b></div>
           <span id="val_${k}">${fmt(m[k])} <span class="dim small">${grade(m[k],S.cls)}</span></span></div>`).join('')}
         <div class="dim small">흰 선 = ${c.n} 클래스 평균</div>
-        <div style="display:flex;align-items:center;gap:8px;margin-top:12px">
-          <span style="width:62px">피로</span>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+          <span style="width:52px">피로</span>
           <div class="bar" style="flex:1"><i id="h_fat" style="width:${S.fatigue}%;background:${fatigueColor()}"></i></div>
-          <span id="h_fatv" style="width:54px">${fmt(S.fatigue)}</span>
+          <span id="h_fatv" style="width:30px">${fmt(S.fatigue)}</span>
         </div>
-        <div style="margin-top:6px">컨디션 <span id="h_cond">${condHtml()}</span></div>
+        <div style="margin-top:4px">컨디션 <span id="h_cond">${condHtml()}</span></div>
       </div>
-      <div class="panel" style="margin-top:14px">
-        <h2>훈련 모드 <span class="dim small">— 고른 모드로 자리를 비운 동안에도 계속 진행돼요 (최대 ${OFFLINE_CAP_H}시간)</span></h2>
+      <div class="panel" style="margin-top:10px">
+        <h2>훈련 모드 <span class="dim small">자리를 비워도 계속 (최대 ${OFFLINE_CAP_H}시간)</span></h2>
         <div class="modeGrid">${MODES.map(([k,l,d])=>`<button data-mode="${k}" class="${S.focus===k?'on':''}">${l}<small>${d}</small></button>`).join('')}</div>
-        <div class="dim small" style="margin-top:10px">피로 50 이상: 훈련 효율 ↓, 경주 컨디션 -1 · 피로 80 이상: 훈련 효율 크게 ↓, 경주 컨디션 -2</div>
+        <div class="dim small" style="margin-top:6px">피로 50↑ 효율 ↓·경주 컨디션 -1 · 피로 80↑ 효율 크게 ↓·컨디션 -2</div>
       </div>
-      <div class="panel" style="margin-top:14px">
-        <h2>훈련장 · 골드 <span id="gold">${S.gold}</span>G</h2>
-        <button id="facBtn" ${S.gold<facilityCost()?'disabled':''}>훈련장 강화 Lv.${S.facility} → ${S.facility+1} (${facilityCost()}G)</button>
-        <span class="dim small">훈련 성장 속도 +30%</span>
+      <div class="panel" style="margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button id="facBtn" ${S.gold<facilityCost()?'disabled':''}>훈련장 Lv.${S.facility} → ${S.facility+1} (${facilityCost()}G)</button>
+        <span class="dim small">성장 +30% · 보유 <span id="gold">${S.gold}</span>G</span>
       </div>
     </div>`;
   bindGo();
@@ -587,7 +590,7 @@ function showModal(html){
 }
 function renderGear(){
   let g = document.getElementById('gear');
-  if (!g){ g = document.createElement('button'); g.id = 'gear'; g.textContent = '⚙ 테스트'; document.body.appendChild(g);
+  if (!g){ g = document.createElement('button'); g.id = 'gear'; g.textContent = '⚙ 테스트'; document.getElementById('stage').appendChild(g);
     g.onclick = () => { const d = document.getElementById('debugBox'); if (d) d.remove(); else showDebug(); }; }
   g.style.display = race ? 'none' : '';
 }
@@ -596,7 +599,7 @@ function showDebug(){
   d.innerHTML = `<div class="btns" style="flex-direction:column">
     <button data-skip="10">+10분</button><button data-skip="60">+1시간</button><button data-skip="480">+8시간</button>
     <button id="forceLeague">리그 지금 열기</button><button id="resetBtn">초기화</button></div>`;
-  document.body.appendChild(d);
+  document.getElementById('stage').appendChild(d);
   d.querySelectorAll('[data-skip]').forEach(b => b.onclick = () => {
     S.clockOffset = (S.clockOffset||0) + (+b.dataset.skip)*60000;
     const r = tickIdle(); save(); render(); if (r) showAwayReport(r);
@@ -662,7 +665,7 @@ function openPaddock(R){
 // 세로 화면용 경주 캔버스 (논리 크기 400 기준, 실제로는 화면 폭에 맞춰 늘어남)
 // 맨 위부터: 거리 표시줄(RULER) → 컷인 띠(CUT_H) → 트랙(TOP부터) → 미니맵
 // VIEW_M = 화면 폭에 보이는 거리(m). 작을수록 트랙이 늘어나 빨라 보임 (48 → 32: 1.5배 빠르게 보임, 경주 시간은 그대로)
-const W = 400, RULER = 30, CUT_H = 56, TOP = RULER + CUT_H, MINI = 34, VIEW_M = 32, CUT_SEC = 2.5;
+const W = 360, RULER = 30, CUT_H = 56, TOP = RULER + CUT_H, MINI = 34, VIEW_M = 32, CUT_SEC = 2.5;
 let LANE = 40;
 const TITLE_SEC = 6, GATE_SEC = 6;
 let raf = 0;
@@ -675,7 +678,8 @@ function startRaceView(R){
   const availH = (app.clientHeight - 210) / scale;
   LANE = clamp(Math.floor((availH - TOP - 8 - MINI) / n), 28, 64);
   const H = TOP + n*LANE + 8 + MINI;
-  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  // 무대가 확대되는 만큼 캔버스도 고해상도로 그려서 흐리지 않게
+  const dpr = Math.min(4, (window.devicePixelRatio || 1) * stageScale);
   app.classList.add('racing'); app.scrollTop = 0;
   app.innerHTML = `
     <canvas id="cv" width="${W*dpr}" height="${H*dpr}"></canvas>
@@ -802,6 +806,57 @@ function startRaceView(R){
     el.innerHTML = `<h2>${lead ? '순위' : '출전'}</h2>` + list.map((r,i)=>`<div class="${r.m.isMe?'me':''}"><span>${lead?i+1:r.m.no}. <span class="sq" style="background:${r.m.color}"></span>${esc(r.m.name)}</span><span class="dim small">${lead ? (r.done?'골인':i===0?'선두':'-'+(lead.pos-r.pos).toFixed(1)+'m') : r.m.pop+'번 인기'}</span></div>`).join('');
   }
 
+  // ---- 컷인: 좌상단에 게임 컷신처럼 (기울어진 패널이 왼쪽에서 휙 들어옴) ----
+  function drawCutin(c, st){
+    const r = c.r, t = c.t;
+    const PW = 240, PH = 108, x0 = 0, y0 = RULER + 6, SK = 24; // 패널 크기, 기울기
+    // 들어올 때 살짝 튕기고(overshoot), 나갈 때 왼쪽으로 빠짐
+    const inK = t < 0.22 ? 1 - Math.pow(1 - t/0.22, 3) * (1 - 0.12*Math.sin(t/0.22*Math.PI)) : 1;
+    const outK = t > CUT_SEC - 0.2 ? (CUT_SEC - t) / 0.2 : 1;
+    const ox = -(PW + 40) * (1 - Math.min(inK, outK));
+    ctx.save();
+    ctx.translate(x0 + ox, y0);
+    // 평행사변형 패널
+    const para = (x, y, w, h, sk) => { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w - sk, y + h); ctx.lineTo(x, y + h); ctx.closePath(); };
+    ctx.shadowColor = '#000a'; ctx.shadowBlur = 14;
+    const g = ctx.createLinearGradient(0, 0, PW, 0);
+    g.addColorStop(0, r.m.isMe ? '#3d2f0f' : '#121722'); g.addColorStop(1, r.m.isMe ? '#6b4f12' : '#262f45');
+    para(0, 0, PW, PH, SK); ctx.fillStyle = g; ctx.fill();
+    ctx.shadowBlur = 0;
+    // 몬스터 색 사선 띠
+    ctx.save(); para(0, 0, PW, PH, SK); ctx.clip();
+    ctx.fillStyle = r.m.color; ctx.globalAlpha = 0.55;
+    ctx.beginPath(); ctx.moveTo(100, 0); ctx.lineTo(132, 0); ctx.lineTo(88, PH); ctx.lineTo(56, PH); ctx.closePath(); ctx.fill();
+    // 속도선 (왼쪽으로 흐름)
+    ctx.globalAlpha = 0.35; ctx.fillStyle = '#fff';
+    for (let i = 0; i < 9; i++){
+      const ly = 8 + i * 12, lx = PW - ((t * 900 + i * 137) % (PW + 120));
+      ctx.fillRect(lx, ly, 40 + (i % 3) * 18, 1.5);
+    }
+    ctx.restore();
+    // 테두리
+    para(0, 0, PW, PH, SK); ctx.lineWidth = 3; ctx.strokeStyle = r.m.isMe ? '#ffcc4d' : '#ffffffaa'; ctx.stroke();
+    // 초상 (살짝 기울어진 큰 사각형)
+    const s = 66, bob = Math.sin(t * 18) * 2;
+    ctx.save(); ctx.translate(16 + s/2, PH/2 + 4 + bob); ctx.rotate(-0.1);
+    ctx.fillStyle = r.m.color; ctx.fillRect(-s/2, -s/2, s, s);
+    ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.strokeRect(-s/2, -s/2, s, s);
+    ctx.fillStyle = '#000'; ctx.font = 'bold 32px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(r.m.no, 0, 11);
+    ctx.restore();
+    // 글자
+    const tx = 16 + s + 14;
+    ctx.textAlign = 'left'; ctx.lineJoin = 'round';
+    ctx.font = 'bold 20px sans-serif'; ctx.lineWidth = 5; ctx.strokeStyle = '#000';
+    ctx.strokeText(c.label, tx, 34); ctx.fillStyle = r.m.isMe ? '#ffd84d' : '#ff5a5a'; ctx.fillText(c.label, tx, 34);
+    ctx.font = 'bold 16px sans-serif'; ctx.lineWidth = 4;
+    ctx.strokeText(r.m.name, tx, 60); ctx.fillStyle = '#fff'; ctx.fillText(r.m.name, tx, 60);
+    ctx.font = '11px sans-serif'; ctx.fillStyle = '#c8ccd6';
+    ctx.fillText(`${st.indexOf(r)+1}번째 · ${STYLES[r.m.style]}${r.m.isMe ? ' · 내 몬스터' : ''}`, tx, 80);
+    ctx.restore();
+    // 들어오는 순간 번쩍
+    if (t < 0.12){ ctx.fillStyle = `rgba(255,255,255,${0.35 * (1 - t/0.12)})`; ctx.fillRect(0, RULER, W, n*LANE + CUT_H); }
+  }
+
   // ---- 경주 ----
   function draw(){
     ctx.clearRect(0,0,W,H);
@@ -854,35 +909,16 @@ function startRaceView(R){
     ctx.textAlign = 'left';
     crowd.forEach(c => { ctx.font = `bold ${c.size}px sans-serif`; ctx.lineWidth = 3; ctx.strokeStyle = '#000a'; ctx.strokeText(c.text, c.x, c.y); ctx.fillStyle = c.color; ctx.fillText(c.text, c.x, c.y); });
     ctx.lineWidth = 1;
-    // 트랙 바로 위 컷인 띠: 평소엔 선두 정보, 중요한 순간엔 해당 몬스터 컷인 (트랙은 가리지 않음)
+    // 트랙 바로 위 띠: 선두 정보
     const st = standings(R);
     const by = RULER, bh = CUT_H, L = st[0];
     ctx.fillStyle = '#151922'; ctx.fillRect(0, by, W, bh);
     ctx.fillStyle = '#ffffff14'; ctx.fillRect(0, by + bh - 1, W, 1);
-    if (closeup){
-      const r = closeup.r, k = clamp(Math.min(closeup.t*6, (CUT_SEC - closeup.t)*6), 0, 1);
-      const ox = (1 - k) * W; // 오른쪽에서 밀려 들어옴
-      ctx.save(); ctx.globalAlpha = k;
-      ctx.fillStyle = r.m.isMe ? '#3a3220' : '#252b3b'; ctx.fillRect(ox + 6, by + 5, W - 12, bh - 10);
-      ctx.fillStyle = r.m.isMe ? '#ffcc4d' : '#ffffff55'; ctx.fillRect(ox + 6, by + 5, 4, bh - 10);
-      const s = bh - 18, sx = ox + 18, sy = by + 9 + Math.sin(closeup.t*16)*1.5;
-      ctx.fillStyle = r.m.color; ctx.fillRect(sx, sy, s, s);
-      if (r.m.isMe){ ctx.strokeStyle = '#ffcc4d'; ctx.lineWidth = 2; ctx.strokeRect(sx, sy, s, s); ctx.lineWidth = 1; }
-      ctx.fillStyle = '#000'; ctx.font = `bold ${Math.round(s*0.5)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText(r.m.no, sx + s/2, sy + s*0.68);
-      ctx.textAlign = 'left';
-      ctx.fillStyle = r.m.isMe ? '#ffcc4d' : '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.fillText(r.m.name, sx + s + 10, by + 25);
-      ctx.fillStyle = '#9097a6'; ctx.font = '12px sans-serif'; ctx.fillText(`${st.indexOf(r)+1}번째 · ${STYLES[r.m.style]}`, sx + s + 10, by + 43);
-      ctx.font = 'bold 14px sans-serif'; const tw = ctx.measureText(closeup.label).width + 16;
-      ctx.fillStyle = '#d93030'; ctx.fillRect(ox + W - 14 - tw, by + bh/2 - 12, tw, 24);
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(closeup.label, ox + W - 14 - tw/2, by + bh/2 + 5);
-      ctx.restore();
-    } else {
-      ctx.textAlign = 'left'; ctx.font = '12px sans-serif'; ctx.fillStyle = '#9097a6'; ctx.fillText('선두', 12, by + bh/2 + 4);
-      ctx.fillStyle = L.m.color; ctx.fillRect(44, by + bh/2 - 8, 16, 16);
-      ctx.fillStyle = L === me ? '#ffcc4d' : '#e8e8ec'; ctx.font = 'bold 14px sans-serif'; ctx.fillText(L.m.name, 66, by + bh/2 + 5);
-      ctx.textAlign = 'right'; ctx.font = '12px sans-serif'; ctx.fillStyle = '#c8ccd6';
-      ctx.fillText(L === me ? '우리 몬스터가 선두!' : `${me.m.name} · 선두와 ${(L.pos - me.pos).toFixed(1)}m`, W - 12, by + bh/2 + 4);
-    }
+    ctx.textAlign = 'left'; ctx.font = '12px sans-serif'; ctx.fillStyle = '#9097a6'; ctx.fillText('선두', 12, by + bh/2 + 4);
+    ctx.fillStyle = L.m.color; ctx.fillRect(44, by + bh/2 - 8, 16, 16);
+    ctx.fillStyle = L === me ? '#ffcc4d' : '#e8e8ec'; ctx.font = 'bold 14px sans-serif'; ctx.fillText(L.m.name, 66, by + bh/2 + 5);
+    ctx.textAlign = 'right'; ctx.font = '12px sans-serif'; ctx.fillStyle = '#c8ccd6';
+    ctx.fillText(L === me ? '우리 몬스터가 선두!' : `${me.m.name} · 선두와 ${(L.pos - me.pos).toFixed(1)}m`, W - 12, by + bh/2 + 4);
     // 내 순위 크게
     const myRank = st.indexOf(me) + 1;
     ctx.textAlign = 'left'; ctx.lineWidth = 6; ctx.strokeStyle = '#000c';
@@ -890,6 +926,7 @@ function startRaceView(R){
     const rw = ctx.measureText(String(myRank)).width;
     ctx.font = 'bold 20px sans-serif'; ctx.strokeText(` / ${n}`, 10 + rw, TOP + trackH - 10); ctx.fillStyle = '#fff'; ctx.fillText(` / ${n}`, 10 + rw, TOP + trackH - 10);
     ctx.lineWidth = 1;
+    if (closeup) drawCutin(closeup, st);
     // 미니맵
     const my = TOP + trackH + 8;
     ctx.fillStyle = '#0e1015'; ctx.fillRect(0, my, W, MINI);
@@ -1208,6 +1245,18 @@ function showResult(R, cheers){
     </div>`;
   document.getElementById('homeBtn').onclick = () => { race = null; screen = 'hub'; render(); };
 }
+
+// ================= 720×1280 고정 무대를 화면에 맞추기 =================
+const STAGE_W = 360, STAGE_H = 640; // ×2 = 720×1280
+let stageScale = 1;
+function fitStage(){
+  const s = Math.min(innerWidth / STAGE_W, innerHeight / STAGE_H);
+  stageScale = s;
+  const st = document.getElementById('stage');
+  st.style.transform = `translate(${(innerWidth - STAGE_W*s)/2}px, ${(innerHeight - STAGE_H*s)/2}px) scale(${s})`;
+}
+fitStage();
+addEventListener('resize', fitStage);
 
 // ================= 시작 =================
 S = load();
