@@ -121,6 +121,12 @@
   .evTime { height:3px; background:#0002; border-radius:2px; margin-top:6px; overflow:hidden; }
   .evTime i { display:block; height:100%; background:#c9952a; }
   .stat.edu { grid-template-columns:62px 1fr 70px; }
+  .sayRow { display:flex; align-items:center; gap:14px; margin-bottom:6px; }
+  .say { position:relative; flex:1; min-width:0; background:#fff; color:#14161c; border-radius:12px; padding:8px 12px; font-size:14px; font-weight:bold; }
+  .say:before { content:''; position:absolute; left:-8px; top:50%; margin-top:-7px; border:7px solid transparent; border-left:0; border-right-color:#fff; }
+  .say.pop { animation:pop .25s ease-out; }
+  .evIn .btns button { padding:5px 10px; font-size:13px; }
+  .evRes { margin-top:4px; font-size:12px; color:#1f8a4c; }
   .slotRow { display:grid; grid-template-columns:96px 1fr; align-items:center; gap:8px; margin:4px 0; padding:2px 4px; border-radius:6px; }
   .slotRow.cur { background:#3a3220; }
   select { background:#0e1015; color:var(--text); border:1px solid #444b5c; border-radius:6px; padding:6px; font:inherit; width:100%; }
@@ -672,11 +678,11 @@ function renderTrain(){
     <div class="train">
       ${header('💪 교육', true)}
       <div class="panel" style="position:relative">
-        <div style="display:flex;gap:10px;align-items:center;margin-bottom:4px">
-          <div class="mon" id="eduMon" style="width:44px;height:44px;background:${m.color};position:relative"><span class="actE small" id="h_actE"></span></div>
-          <div style="flex:1;min-width:0"><b>${esc(m.name)}</b> <span class="dim small">${aptHtml(m)}</span><br><span class="small">지금 <b id="h_act" class="acc"></b></span></div>
+        <div class="sayRow">
+          <div class="mon" id="eduMon" style="width:64px;height:64px;background:${m.color};position:relative"><span class="actE small" id="h_actE"></span></div>
+          <div class="say" id="sayBox"><span id="sayLine"></span><div id="evBubble" class="evIn"></div></div>
         </div>
-        <div id="evBubble" class="evWrap small"></div>
+        <div style="margin:2px 0 4px"><b>${esc(m.name)}</b> <span class="dim small">${aptHtml(m)}</span> · <span class="small">지금 <b id="h_act" class="acc"></b></span></div>
         ${STATS.map(([k,l,col])=>`<div class="stat edu"><span>${l}</span>
           <div class="bar"><i id="bar_${k}" style="background:${col}"></i><b style="left:${c.avg/barMax*100}%"></b></div>
           <span><span id="val_${k}"></span> <span class="dim small" id="edu_${k}"></span></span></div>`).join('')}
@@ -709,7 +715,7 @@ function renderTrain(){
   bindGo();
   document.querySelectorAll('[data-slot]').forEach(sel => sel.onchange = () => { draft.slots[+sel.dataset.slot] = sel.value; });
   document.getElementById('schedBtn').onclick = () => {
-    tickIdle(); m.sched = { start:now(), slots:[...draft.slots] }; save(); renderTrain();
+    tickIdle(); m.sched = { start:now(), slots:[...draft.slots] }; react('react_motivated'); save(); renderTrain();
   };
   document.getElementById('facBtn').onclick = () => { const cost=facilityCost(); if (S.gold<cost) return; tickIdle(); S.gold-=cost; S.facility++; save(); renderTrain(); };
   updateLive();
@@ -826,6 +832,7 @@ function updateLive(){
     set('h_fatv', fmt(m.fatigue));
     const tot = eduTotal(m), p = document.getElementById('h_prog'); if (p) p.style.width = Math.min(100, tot/(EDU_CAP*STATS.length)*100)+'%';
     set('h_progv', eduReady(m) ? '<b class="good">합숙 준비 완료!</b>' : `${fmt(tot)}/${EDU_READY}`);
+    if (eduReady(m) && !m.readyShown){ m.readyShown = true; react('react_ready', 6000); }
     const left = m.sched ? m.sched.start + SCHED_MIN*60000 - t : 0;
     const schedTxt = schedActive(m, t) ? `오늘 일정 남은 시간 <b>${fmtDur(left)}</b>${m.buff > t ? ` · <span class="good">칭찬 효과 ${fmtDur(m.buff - t)}</span>` : ''}`
       : `<span class="bad">오늘 일정이 없어요</span> — 교육방침(${POLICIES[m.policy]?.n || '-'})대로 움직이는 중`;
@@ -860,13 +867,13 @@ function updateLive(){
 
 // ================= 화면 이벤트 (화면을 보고 있을 때만) =================
 const EVENTS = [
-  { t:'넘어졌어요!', b:[['일으켜 주기', m => { m.cond = Math.min(4, m.cond+1); return '컨디션 +1'; }]] },
-  { t:'뭔가 반짝이는 걸 주웠어요', b:[['확인하기', () => { const g = Math.round(rnd(15,40)); S.gold += g; return `+${g}G`; }]] },
-  { t:'꾀부리는 중…', b:[
+  { k:'fall', t:'넘어졌어요!', b:[['일으켜 주기', m => { m.cond = Math.min(4, m.cond+1); return '컨디션 +1'; }]] },
+  { k:'shiny', t:'뭔가 반짝이는 걸 주웠어요', b:[['확인하기', () => { const g = Math.round(rnd(15,40)); S.gold += g; return `+${g}G`; }]] },
+  { k:'lazy', t:'꾀부리는 중…', b:[
       ['혼내기', m => { const a = ACTS[currentAct(m, now())[0]]; const k = a.stat || pick(STATS)[0]; const g = eduGain(m, k, 4); return g > 0 ? `${STAT_NAME[k]} +${g.toFixed(1)}` : `${STAT_NAME[k]}는 이미 상한이에요`; }],
       ['봐주기', m => { m.fatigue = Math.max(0, m.fatigue-15); return '피로 -15'; }]] },
-  { t:'자랑하고 싶어 해요', b:[['칭찬하기', m => { m.buff = now() + 3600000; return '1시간 동안 교육 효율 +30%'; }]] },
-  { t:'배고파 보여요', b:[['간식 주기', m => { m.fatigue = Math.max(0, m.fatigue-10); return '피로 -10'; }]] },
+  { k:'proud', t:'자랑하고 싶어 해요', b:[['칭찬하기', m => { m.buff = now() + 3600000; return '1시간 동안 교육 효율 +30%'; }]] },
+  { k:'hungry', t:'배고파 보여요', b:[['간식 주기', m => { m.fatigue = Math.max(0, m.fatigue-10); return '피로 -10'; }]] },
 ];
 const EV = { next: Date.now() + rnd(...EV_GAP)*1000, cur:null, msg:null, sig:'' };
 function evGap(m){ return rnd(...EV_GAP) * 1000 * ((POLICIES[m.policy] || {}).ev || 1); }
@@ -885,19 +892,72 @@ function drawEvent(force){
     EV.sig = sig;
     if (EV.cur){
       const ev = EVENTS[EV.cur.e];
-      el.innerHTML = `<div class="bubble">💬 <b>${esc(m.name)}</b>: ${ev.t}<div class="btns" style="justify-content:center;margin-top:6px">${ev.b.map((x,i)=>`<button class="primary" data-ev="${i}">${x[0]}</button>`).join('')}</div><div class="evTime"><i id="evTime"></i></div></div>`;
+      const btns = `<div class="btns" style="justify-content:center;margin-top:6px">${ev.b.map((x,i)=>`<button class="primary" data-ev="${i}">${x[0]}</button>`).join('')}</div><div class="evTime"><i id="evTime"></i></div>`;
+      // 교육 화면: 몬스터 말풍선 안에 버튼만 / 홈: 따로 말풍선
+      el.innerHTML = el.classList.contains('evIn') ? btns : `<div class="bubble">💬 <b>${esc(m.name)}</b>: ${ev.t}${btns}</div>`;
       el.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => {
         if (!EV.cur) return;
         tickIdle();
         const res = ev.b[+b.dataset.ev][1](eduMon());
+        react(ev.k === 'lazy' && +b.dataset.ev === 1 ? 'react_ok' : 'react_joy');
         EV.cur = null; EV.next = Date.now() + evGap(m);
         EV.msg = { t: res, until: Date.now() + 2500 };
         save(); drawEvent(true); updateLive();
       });
-    } else if (EV.msg) el.innerHTML = `<div class="bubble good">✨ ${esc(EV.msg.t)}</div>`;
+    } else if (EV.msg) el.innerHTML = el.classList.contains('evIn') ? `<div class="evRes">✨ ${esc(EV.msg.t)}</div>` : `<div class="bubble good">✨ ${esc(EV.msg.t)}</div>`;
     else el.innerHTML = '';
   }
   const tb = document.getElementById('evTime'); if (tb && EV.cur) tb.style.width = Math.max(0, (EV.cur.until - wall)/(EV_LIFE*1000)*100) + '%';
+  drawSay();
+}
+
+// ================= 캐릭터 말풍선 (그림이 들어오기 전까지 상태·반응을 말로 보여줌) =================
+// 상태 키는 나중에 애니메이션 이름으로 그대로 씀: 활동, 활동_happy/_tired/_exhausted, ev_이벤트, react_반응, idle
+const SAY = {
+  idle:['…','오늘은 뭐 하지?','심심해~'],
+  run:['달린다~!','바람이 시원해!','더 빨리!'],
+  long:['언덕이다!','끝까지 올라갈 거야!','한 걸음씩…'],
+  log:['영차! 영차!','무거워…!','힘이 붙는 느낌!'],
+  fall:['차가워~!','버텨야 해!','물살에 안 져!'],
+  hunt:['어디 숨었지?','찾았다…? 아니네','여기 수상해!'],
+  nap:['쿨…','zzZ','음냐… 당근…'],
+  job:['어서 오세요~','열심히 벌자!','이건 여기에…'],
+  happy:['오늘 몸이 가벼워!','날아갈 것 같아!','최고야!'],
+  tired:['헉헉…','힘들어…','조금만 쉬면 안 될까?'],
+  exhausted:['……','눈이 감겨…','더는 무리야…'],
+  ev_fall:['으앙… 넘어졌어','아야야…'],
+  ev_shiny:['이거 봐! 반짝반짝!','뭔가 주웠어!'],
+  ev_lazy:['오늘은 쉬고 싶은데…','딴짓 안 했어! 진짜야!'],
+  ev_proud:['나 방금 봤어? 봤지?','나 잘하지?'],
+  ev_hungry:['배고파…','꼬르륵…'],
+  react_joy:['헤헤!','고마워!','기분 좋아!'],
+  react_ok:['살았다~','헤헤, 봐줬다!'],
+  react_motivated:['오늘도 힘내자!','맡겨 줘!'],
+  react_ready:['준비 완료! 합숙 가자!'],
+};
+const RX = { key:null, until:0 }, SY = { key:null, line:'', at:0 };
+function react(key, ms=4000){ RX.key = key; RX.until = Date.now() + ms; SY.key = null; }
+function sayKey(m){
+  if (EV.cur) return 'ev_' + EVENTS[EV.cur.e].k;
+  if (RX.key && Date.now() < RX.until) return RX.key;
+  const [act] = currentAct(m, now());
+  if (act === 'nap' || act === 'job') return act;
+  const v = m.fatigue >= 80 ? 'exhausted' : m.fatigue >= 50 ? 'tired' : effCond(m) >= 3 ? 'happy' : null;
+  return v ? act + '_' + v : act;
+}
+function drawSay(){
+  const el = document.getElementById('sayLine'), m = eduMon();
+  if (!el || !m) return;
+  const key = sayKey(m), wall = Date.now();
+  if (key !== SY.key || wall - SY.at > 8000){
+    const [base, v] = key.split(/_(?=happy$|tired$|exhausted$)/);
+    const pool = SAY[key] || (v && SAY[v]) || SAY[base] || SAY.idle;
+    let line = pick(pool); if (pool.length > 1) while (line === SY.line) line = pick(pool);
+    SY.key = key; SY.line = line; SY.at = wall;
+    el.textContent = line;
+    const box = document.getElementById('sayBox'); box.dataset.k = key;
+    box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+  }
 }
 document.addEventListener('visibilitychange', () => drawEvent());
 
