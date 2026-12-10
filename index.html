@@ -106,6 +106,34 @@
   @keyframes pop { from { transform:scale(.3); opacity:0; } }
   .ladder div { display:flex; justify-content:space-between; padding:5px 10px; border-radius:5px; margin:2px 0; background:#0e1015; }
   .ladder div.cur { background:#c9952a; color:#14161c; font-weight:bold; }
+  /* 교육 · 마구간 */
+  .homeMon { position:relative; }
+  .homeMon { width:130px; height:130px; margin:6px auto 10px; }
+  .actE { position:absolute; right:-10px; bottom:-10px; font-size:30px; filter:drop-shadow(0 2px 2px #0008); }
+  .mon .actE { font-size:18px; right:-8px; bottom:-8px; }
+  .evWrap { position:absolute; left:10px; right:10px; top:8px; z-index:3; }
+  .homeBtns { display:flex; gap:8px; margin-top:12px; }
+  .homeBtns .huge { font-size:17px; padding:20px 4px; white-space:nowrap; }
+  .bubble { background:#fff; color:#14161c; border-radius:12px; padding:8px 10px; margin:0 auto 8px; max-width:300px; position:relative; animation:pop .3s ease-out; font-size:13px; }
+  .bubble.good { background:#2a4a35; color:#c8f5d6; }
+  .bubble:after { content:''; position:absolute; left:50%; bottom:-7px; margin-left:-7px; border:7px solid transparent; border-bottom:0; border-top-color:#fff; }
+  .bubble.good:after { border-top-color:#2a4a35; }
+  .evTime { height:3px; background:#0002; border-radius:2px; margin-top:6px; overflow:hidden; }
+  .evTime i { display:block; height:100%; background:#c9952a; }
+  .stat.edu { grid-template-columns:62px 1fr 70px; }
+  .slotRow { display:grid; grid-template-columns:96px 1fr; align-items:center; gap:8px; margin:4px 0; padding:2px 4px; border-radius:6px; }
+  .slotRow.cur { background:#3a3220; }
+  select { background:#0e1015; color:var(--text); border:1px solid #444b5c; border-radius:6px; padding:6px; font:inherit; width:100%; }
+  .polGrid { display:grid; grid-template-columns:1fr; gap:6px; }
+  .polGrid button, .racerPick button { text-align:left; }
+  .polGrid button small, .racerPick button small { display:block; color:var(--dim); font-size:11px; margin-top:2px; }
+  .racerPick { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; }
+  .apt { display:inline-block; margin-right:4px; font-size:12px; }
+  .apt.a3 { color:var(--good); } .apt.a2 { color:#cfd3dc; } .apt.a1 { color:#ff9f43; } .apt.a0 { color:var(--bad); }
+  .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:8px; background:#2c3240; color:var(--dim); vertical-align:1px; }
+  .tag.t_edu { background:#c9952a; color:#14161c; font-weight:bold; }
+  .tag.t_grad { background:#3d5a8a; color:#fff; }
+  .monRow { margin-top:8px; padding:10px 12px; }
 </style>
 </head>
 <body>
@@ -134,25 +162,54 @@ const PROMOTE_PTS = 10;
 const COND = ['최악','나쁨','보통','좋음','최고'];
 // 컨디션 → 최고 속도 배율. 평균적인 몬스터 기준 우승률: 최악 2% · 나쁨 6% · 보통 13% · 좋음 19% · 최고 38%
 const COND_MUL = [0.985,0.993,1.00,1.007,1.015];
-const TICKET_MIN = 6, TICKET_MAX = 5, OFFLINE_CAP_H = 8;
+const TICKET_MIN = 6, TICKET_MAX = 5, OFFLINE_CAP_H = 72;
 const DISTANCES = [[1200,'단거리'],[1600,'마일'],[2000,'중거리'],[3000,'장거리']];
 const VENUES = ['초록들 경기장','바람언덕 경기장','달빛호수 경기장','붉은노을 경기장'];
 const LEAGUE_PERIOD = 30*60*1000, LEAGUE_OPEN = 10*60*1000; // 매시 00분, 30분부터 10분간 접수
 const PLACE_GOLD = [100,60,40,25,15,10,8,6,5,5,5,5];
 const PLACE_PTS  = [3,2,1];
 const SNACK_COST = 30;
-// 훈련 모드 (방치)
-const MODES = [
-  ['spd','스피드 훈련','스피드 ↑ · 피로 ↑'],
-  ['sta','스태미나 훈련','스태미나 ↑ · 피로 ↑'],
-  ['pow','파워 훈련','파워 ↑ · 피로 ↑'],
-  ['gut','근성 훈련','근성 ↑ · 피로 ↑'],
-  ['wis','판단력 훈련','판단력 ↑ · 피로 ↑'],
-  ['rest','휴식','피로 ↓ · 컨디션 ↑'],
-];
-const FATIGUE_PER_MIN = 0.25;   // 훈련 중 분당 피로 (400분이면 100)
-const REST_PER_MIN = 1.0;       // 휴식 중 분당 피로 회복
-const REST_COND_MIN = 40;       // 휴식 40분마다 컨디션 +1
+// ================= 교육 (방치 성장) =================
+// 교육 중인 몬스터는 한 번에 한 마리. 하루 1회 일정(4칸)을 등록하고, 일정이 없으면 교육방침대로 움직임.
+// 일정 칸은 실제 시계 기준: 아침 06~12 · 낮 12~18 · 저녁 18~24 · 밤 00~06. 등록 후 24시간 유효.
+const SLOTS = [['밤','00~06'],['아침','06~12'],['낮','12~18'],['저녁','18~24']];
+const SLOT_MIN = 360;           // 한 칸 = 6시간
+const SCHED_MIN = 24*60;        // 일정 유효 시간
+// 활동: 한 칸(6시간) 동안 온전히 했을 때의 양
+const ACTS = {
+  run:  { n:'들판 달리기',     e:'🏃', stat:'spd', sub:'pow', fat:30 },
+  long: { n:'언덕 오래달리기', e:'⛰️', stat:'sta', sub:'gut', fat:30 },
+  log:  { n:'통나무 끌기',     e:'🪵', stat:'pow', sub:'sta', fat:30 },
+  fall: { n:'폭포 버티기',     e:'💧', stat:'gut', sub:'spd', fat:30 },
+  hunt: { n:'보물찾기 놀이',   e:'🔎', stat:'wis', sub:'spd', fat:15 },
+  nap:  { n:'낮잠',           e:'💤', fat:-80 },
+  job:  { n:'아르바이트',     e:'💰', gold:50, fat:20 },
+};
+const ACT_MAIN = 20, ACT_SUB = 5;          // 한 칸 기본 상승량 (주 능력치 / 부 능력치)
+const NAP_COND_MIN = 240;                  // 낮잠 4시간마다 컨디션 +1
+const COND_GROW = [0.8,0.9,1.0,1.1,1.2];   // 컨디션 → 교육 효율
+const AUTO_EFF = 0.7;                      // 일정 없이 교육방침대로 움직일 때 효율
+const EDU_CAP = 60;                        // 교육으로 올릴 수 있는 양 (능력치별, 데려왔을 때 값 기준)
+const EDU_READY = 150;                     // 교육으로 오른 합계가 이만큼이면 "합숙 준비 완료"
+const REST_FAT_H = 10;                     // 교육하지 않는 몬스터: 시간당 피로 회복
+// 교육방침: 일정이 없을 때 하는 활동(가중치) + 항상 붙는 성향
+const POLICIES = {
+  easy:  { n:'무리하지 않게', d:'피로 -30% · 성장 -10%',          fat:0.7,  grow:{ all:0.9 },               acts:{ nap:3, hunt:2, long:1, run:1 } },
+  fast:  { n:'빠르게',       d:'스피드 성장 +10% · 피로 +15%',     fat:1.15, grow:{ spd:1.1 },               acts:{ run:3, log:2, nap:1 } },
+  tough: { n:'튼튼하게',     d:'스태미나·근성 성장 +10%',          fat:1,    grow:{ sta:1.1, gut:1.1 },      acts:{ long:3, fall:2, nap:1 } },
+  smart: { n:'영리하게',     d:'판단력 성장 +15% · 나머지 -5%',    fat:1,    grow:{ wis:1.15, all:0.95 },    acts:{ hunt:3, run:1, nap:1 } },
+  free:  { n:'자유롭게',     d:'아무거나 함 · 화면 이벤트가 자주 뜸', fat:1, grow:{},                        acts:{ run:1, long:1, log:1, fall:1, hunt:1, nap:1, job:1 }, ev:0.6 },
+};
+const AUTO_NAP_FAT = 60;                   // 방침대로 움직일 때 피로가 이 이상이면 낮잠
+// 화면을 보고 있을 때만 뜨는 말풍선 이벤트
+const EV_GAP = [180, 300], EV_LIFE = 20;   // 초
+const STABLE_MAX = 4;
+const MON_STATUS = { edu:'교육 중', shelter:'쉼터', grad:'졸업' };
+// 거리 적성: 0 ✕ · 1 △ · 2 ○ · 3 ◎ → 최고 속도 배율
+const APT_MARK = ['✕','△','○','◎'];
+const APT_MUL = [0.97, 0.985, 0.995, 1.00];
+const DIST_NAMES = ['단거리','마일','중거리','장거리'];
+function distIdx(D){ return D <= 1400 ? 0 : D <= 1800 ? 1 : D <= 2400 ? 2 : 3; }
 
 // ================= 유틸 =================
 const rnd = (a,b) => a + Math.random()*(b-a);
@@ -189,85 +246,160 @@ let S = null;
 function load(){ try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch(e){ return null; } }
 function save(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch(e){ /* 저장 불가 환경: 메모리로만 진행 */ } }
 function now(){ return Date.now() + (S ? S.clockOffset||0 : 0); }
-function migrate(){
-  if (!S || !S.monster) return;
-  const m = S.monster;
-  if (m.wis == null) m.wis = Math.round((m.spd+m.sta+m.pow+m.gut)/4*0.8);
-  if (S.fatigue == null) S.fatigue = 0;
-  if (S.restProg == null) S.restProg = 0;
-  if (!MODES.some(x=>x[0]===S.focus)) S.focus = 'spd';
+const zeroStats = () => Object.fromEntries(STATS.map(([k])=>[k,0]));
+const statsOf = m => Object.fromEntries(STATS.map(([k])=>[k,m[k]]));
+// 거리 적성 만들기: 가장 잘 맞는 거리(center)에서 멀어질수록 낮아짐
+function genApt(center){
+  if (center == null) center = Math.floor(rnd(0,4));
+  return DIST_NAMES.map((_,d) => clamp(3 - Math.abs(d-center) + (d !== center && Math.random() < 0.3 ? pick([-1,1]) : 0), 0, 3));
 }
+function bestStyle(m){ const k = STATS.reduce((a,b)=>m[b[0]]>m[a[0]]?b:a)[0]; return { spd:'front', sta:'lead', pow:'mid', gut:'back', wis:'mid' }[k]; }
+function newMon(src, status){
+  const m = { id:S.nextId++, name:src.name, color:src.color, ...statsOf(src), style:src.style || bestStyle(src),
+    apt:src.apt || genApt(), status, cond:2, fatigue:0, napProg:0, condProg:0, goldAcc:0,
+    base:statsOf(src), edu:zeroStats(), policy:null, sched:null, auto:null, buff:0,
+    rec:{ races:0, wins:0, top3:0 } };
+  S.stable.push(m);
+  return m;
+}
+function migrate(){
+  if (!S) return;
+  if (S.monster && !S.stable){
+    // v1(몬스터 1마리) → 마구간 구조. 기존 몬스터는 교육 중인 1번 몬스터가 되고, 교육 상한은 지금 능력치부터 계산
+    const o = S.monster;
+    if (o.wis == null) o.wis = Math.round((o.spd+o.sta+o.pow+o.gut)/4*0.8);
+    S.stable = []; S.nextId = 1;
+    const ratio = o.sta / Math.max(1, o.spd);
+    const m = newMon({ ...o, apt:genApt(ratio > 1.15 ? 3 : ratio > 0.95 ? 2 : ratio > 0.8 ? 1 : 0) }, 'edu');
+    m.cond = S.cond ?? 2; m.fatigue = S.fatigue ?? 0;
+    m.rec = { races:S.rec?.races||0, wins:S.rec?.wins||0, top3:S.rec?.top3||0 };
+    S.eduId = m.id; S.racerId = m.id; S.eggs = 1;
+    delete S.monster; delete S.cond; delete S.fatigue; delete S.focus; delete S.restProg;
+  }
+  if (!S.stable) return;
+  if (S.eggs == null) S.eggs = 0;
+  if (!S.stable.some(m=>m.id===S.racerId)) S.racerId = S.stable[0]?.id;
+}
+const monById = id => S.stable.find(m=>m.id===id);
+function eduMon(){ return S.stable.find(m=>m.status==='edu') || null; }
+function racer(){ return monById(S.racerId) || S.stable[0]; }
 
 // ================= 컨디션 / 피로 =================
 // 피로가 쌓이면 경주에서 쓰이는 컨디션이 내려감
-function fatiguePenalty(){ return S.fatigue >= 80 ? 2 : S.fatigue >= 50 ? 1 : 0; }
-function effCond(){ return clamp(S.cond - fatiguePenalty(), 0, 4); }
-function condHtml(){
-  const e = effCond(), p = fatiguePenalty();
+function fatiguePenalty(m){ return m.fatigue >= 80 ? 2 : m.fatigue >= 50 ? 1 : 0; }
+function effCond(m){ return clamp(m.cond - fatiguePenalty(m), 0, 4); }
+function condHtml(m){
+  const e = effCond(m), p = fatiguePenalty(m);
   return `<b class="${e>=3?'good':e<=1?'bad':''}">${COND[e]}</b>${p ? ` <span class="bad small">(피로 때문에 -${p})</span>` : ''}`;
 }
-function fatigueColor(){ return S.fatigue >= 80 ? '#ff6b6b' : S.fatigue >= 50 ? '#ff9f43' : '#5fd38d'; }
+function fatigueColor(m){ return m.fatigue >= 80 ? '#ff6b6b' : m.fatigue >= 50 ? '#ff9f43' : '#5fd38d'; }
+function fatigueEff(m){ return m.fatigue >= 80 ? 0.4 : m.fatigue >= 50 ? 0.75 : 1; }
 
-// ================= 방치 성장 =================
-function idleRate(){ return 0.5 * (1 + 0.3*(S.facility-1)); } // 분당 기본 성장량
-function applyIdle(minutes){
-  const m = S.monster;
-  const before = { ...m, fatigue:S.fatigue, cond:S.cond };
-  if (S.focus === 'rest'){
-    S.fatigue = Math.max(0, S.fatigue - REST_PER_MIN*minutes);
-    S.restProg += minutes;
-    while (S.restProg >= REST_COND_MIN){ S.restProg -= REST_COND_MIN; S.cond = Math.min(4, S.cond+1); }
-    if (S.cond >= 4) S.restProg = 0;
-  } else {
-    // 피로가 높으면 훈련 효율이 떨어짐
-    let left = minutes;
-    while (left > 0){
-      const step = Math.min(left, 10); left -= step;
-      const eff = S.fatigue >= 80 ? 0.4 : S.fatigue >= 50 ? 0.75 : 1;
-      const r = idleRate() * eff;
-      for (const [k] of STATS){
-        const g = (k===S.focus ? r : r*0.06) * step / (1 + m[k]/700);
-        m[k] += g;
-      }
-      S.fatigue = Math.min(100, S.fatigue + FATIGUE_PER_MIN*step);
+// ================= 교육 (방치 성장) =================
+function facilityMul(){ return 1 + 0.3*(S.facility-1); }
+function slotOf(t){ return Math.floor(new Date(t).getHours() / 6); }
+function schedActive(m, t){ return !!(m.sched && t < m.sched.start + SCHED_MIN*60000); }
+// 지금 하는 활동: [활동 키, 방침대로 움직이는 중인지]
+function currentAct(m, t){
+  if (schedActive(m, t)) return [m.sched.slots[slotOf(t)], false];
+  // 일정이 없으면 교육방침대로. 6시간 칸마다 한 번 정하고 그 칸 동안 유지
+  const block = Math.floor(t / (SLOT_MIN*60000));
+  if (!m.auto || m.auto.block !== block){
+    const pol = POLICIES[m.policy] || POLICIES.easy;
+    let act = 'nap';
+    if (m.fatigue < AUTO_NAP_FAT){
+      const ent = Object.entries(pol.acts), tot = ent.reduce((a,e)=>a+e[1],0);
+      let r = Math.random()*tot; act = ent.find(([,w]) => (r -= w) < 0)[0];
     }
+    m.auto = { block, act };
   }
-  S.ticketProg += minutes / TICKET_MIN;
-  const whole = Math.floor(S.ticketProg);
-  if (whole > 0){ S.tickets = Math.min(TICKET_MAX, S.tickets + whole); S.ticketProg -= whole; }
-  if (S.tickets >= TICKET_MAX) S.ticketProg = 0;
-  return before;
+  return [m.auto.act, true];
+}
+function growMul(m, k){
+  const g = (POLICIES[m.policy] || {}).grow || {};
+  return (g[k] ?? 1) * (g[k] == null && g.all != null ? g.all : 1);
+}
+function eduTotal(m){ return STATS.reduce((a,[k])=>a + m.edu[k], 0); }
+function eduReady(m){ return eduTotal(m) >= EDU_READY; }
+// 교육으로 능력치를 올림. 상한에 가까울수록 느려지고 상한을 넘지 않음
+function eduGain(m, k, amount){
+  const left = EDU_CAP - m.edu[k];
+  if (left <= 0 || amount <= 0) return 0;
+  const g = Math.min(left, amount * (0.3 + 0.7*left/EDU_CAP));
+  m[k] += g; m.edu[k] += g;
+  return g;
+}
+// 교육 중인 몬스터를 min분 진행
+function stepEdu(m, t, min, rep){
+  const [key, auto] = currentAct(m, t), a = ACTS[key], pol = POLICIES[m.policy] || POLICIES.easy;
+  const eff = (auto ? AUTO_EFF : 1) * fatigueEff(m) * (m.buff > t ? 1.3 : 1);
+  if (rep){ rep.acts[key] = (rep.acts[key]||0) + min; if (auto) rep.auto += min; }
+  if (a.stat){
+    const base = COND_GROW[m.cond] * facilityMul() * eff * min / SLOT_MIN;
+    eduGain(m, a.stat, ACT_MAIN * base * growMul(m, a.stat));
+    eduGain(m, a.sub,  ACT_SUB  * base * growMul(m, a.sub));
+  }
+  if (a.gold){
+    m.goldAcc += a.gold * eff * min / SLOT_MIN;
+    const g = Math.floor(m.goldAcc); if (g > 0){ S.gold += g; m.goldAcc -= g; if (rep) rep.gold += g; }
+  }
+  m.fatigue = clamp(m.fatigue + a.fat * (a.fat > 0 ? pol.fat : 1) * min / SLOT_MIN, 0, 100);
+  if (key === 'nap'){
+    m.napProg += min;
+    while (m.napProg >= NAP_COND_MIN){ m.napProg -= NAP_COND_MIN; m.cond = Math.min(4, m.cond+1); }
+  }
+}
+// 교육하지 않는 몬스터(쉼터·졸업): 피로가 천천히 풀리고, 컨디션이 나쁘면 보통까지 돌아옴
+function stepRest(m, min){
+  m.fatigue = Math.max(0, m.fatigue - REST_FAT_H * min / 60);
+  if (m.cond < 2){ m.condProg += min; if (m.condProg >= SLOT_MIN){ m.condProg = 0; m.cond++; } } else m.condProg = 0;
 }
 function tickIdle(){
   const t = now();
   let minutes = (t - S.last) / 60000;
-  S.last = t;
-  if (minutes <= 0) return null;
+  if (minutes <= 0){ S.last = t; return null; }
   const capped = Math.min(minutes, OFFLINE_CAP_H*60);
-  return { minutes, capped, before: applyIdle(capped) };
+  const m = eduMon();
+  const before = m ? { ...statsOf(m), fatigue:m.fatigue, cond:m.cond, gold:S.gold } : null;
+  const rep = { acts:{}, auto:0, gold:0 };
+  let tt = t - capped*60000, left = capped;
+  while (left > 1e-9){
+    const step = Math.min(left, 10); left -= step;
+    for (const x of S.stable){ if (x.status === 'edu') stepEdu(x, tt, step, rep); else stepRest(x, step); }
+    tt += step*60000;
+  }
+  S.last = t;
+  S.ticketProg += capped / TICKET_MIN;
+  const whole = Math.floor(S.ticketProg);
+  if (whole > 0){ S.tickets = Math.min(TICKET_MAX, S.tickets + whole); S.ticketProg -= whole; }
+  if (S.tickets >= TICKET_MAX) S.ticketProg = 0;
+  return { minutes, capped, before, mon:m, rep };
 }
 
 // ================= 경주 생성 =================
 function makeNpc(cls, mult){
   const avg = CLASSES[cls].avg * mult * rnd(0.85, 1.12);
   const s = genStats(avg*STATS.length, pick(STATS)[0]);
-  return { name:genName(), color:genColor(), ...s, style:pick(Object.keys(STYLES)), cond:pick([1,2,2,2,3]) };
+  return { name:genName(), color:genColor(), ...s, style:pick(Object.keys(STYLES)), cond:pick([1,2,2,2,3]), apt:genApt() };
 }
+// 이번 경주 거리에 대한 적성 (적성이 없으면 ○ 취급)
+function aptFor(m, D){ return m.apt ? m.apt[distIdx(D)] : 2; }
 function popScore(m, D, noise=0.1){
-  return (m.spd*1.0 + m.sta*0.8*(D/2000) + m.pow*0.55 + m.gut*0.55 + m.wis*0.4) * COND_MUL[m.cond] * rnd(1-noise,1+noise);
+  return (m.spd*1.0 + m.sta*0.8*(D/2000) + m.pow*0.55 + m.gut*0.55 + m.wis*0.4) * COND_MUL[m.cond] * Math.pow(APT_MUL[aptFor(m,D)], 8) * rnd(1-noise,1+noise);
 }
 function createRace(isLeague){
   const D = isLeague ? pick([2000,2400,3000]) : pick(DISTANCES)[0];
   const n = isLeague ? 12 : 8;
   const cls = S.cls;
   const field = [];
-  const me = { ...S.monster, cond:effCond(), isMe:true };
+  const mon = racer();
+  const me = { ...mon, cond:effCond(mon), isMe:true };
   field.push(me);
   for (let i=1;i<n;i++) field.push(makeNpc(cls, isLeague ? 1.08 : 1));
   for (let i=field.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [field[i],field[j]]=[field[j],field[i]]; }
   field.forEach((m,i)=> m.no = i+1);
   const dName = (DISTANCES.find(d=>d[0]===D)||[0, D>=2400?'장거리':'중거리'])[1];
-  return { D, dName, isLeague, field, cls, venue:pick(VENUES), title: isLeague ? `${CLASSES[cls].n} 정기 리그` : `${CLASSES[cls].n} 일반 경주` };
+  return { D, dName, isLeague, field, cls, mon, venue:pick(VENUES), title: isLeague ? `${CLASSES[cls].n} 정기 리그` : `${CLASSES[cls].n} 일반 경주` };
 }
 // 인기 순위와 예상 기자 3명의 마크(◎○▲△). 작전이 정해진 뒤에 계산
 function rankField(R){
@@ -295,7 +427,7 @@ function initSim(R){
     const pErr = clamp(0.18 - rel*WIS_ERR, 0.03, 0.45);
     const early = Math.random() < pErr;
     return { m, pos:0, v:0, st:st0, st0, done:false, ft:0, delay: late ? rnd(0.8,1.3) : rnd(0,0.25), late, noise:0, nt:0,
-             spurt:false, outEv:false, cm:COND_MUL[m.cond],
+             spurt:false, outEv:false, cm:COND_MUL[m.cond] * APT_MUL[aptFor(m, R.D)],
              spurtAt: early ? rnd(0.5,0.6) : rnd(0.66,0.7), early,
              // 같은 작전이 많을수록 자리싸움이 치열해 막히기 쉬움
              pBlock: clamp(0.05 - rel*0.12, 0.01, 0.12) * (1 + 0.25*(R.field.filter(x=>x.style===m.style).length - 1)), blockT:0, blockCd:0,
@@ -381,22 +513,28 @@ function marginText(dt){
 let screen = 'home', race = null, cands = null, candSel = 0;
 function go(s){ screen = s; render(); document.getElementById('app').scrollTop = 0; }
 function render(){
-  if (!S || !S.monster) return renderCreate();
+  if (!S || !S.stable || !S.stable.length) return renderCreate();
   if (race) return;
-  ({ home:renderHome, train:renderTrain, hub:renderHub })[screen]();
+  ({ home:renderHome, train:renderTrain, stable:renderStable, hub:renderHub })[screen]();
   renderGear();
+  drawEvent(true);
+  const m = eduMon();
+  if (m && !m.policy && !document.getElementById('modal')) openPolicy(m);
 }
 function header(title, back){
   return `<h1>${back?`<button class="back" data-go="home">← 홈</button>`:''}${title}</h1>`;
 }
 function bindGo(){ document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go)); }
+const aptHtml = m => DIST_NAMES.map((d,i)=>`<span class="apt a${m.apt[i]}">${d[0]}${APT_MARK[m.apt[i]]}</span>`).join('');
+const sumStats = m => Math.round(STATS.reduce((a,[k])=>a+m[k],0));
+function actLabel(key){ const a = ACTS[key]; return `${a.e} ${a.n}`; }
 
 // ================= 화면: 몬스터 만들기 =================
 function renderCreate(){
   if (!cands){
     const styles = { spd:'front', sta:'lead', pow:'mid', gut:'back', wis:'mid' };
     const focuses = STATS.map(s=>s[0]).sort(()=>Math.random()-.5).slice(0,3);
-    cands = focuses.map(f => ({ name:genName(), color:genColor(), ...genStats(300, f), style:styles[f] }));
+    cands = focuses.map(f => ({ name:genName(), color:genColor(), ...genStats(300, f), style:styles[f], apt:genApt() }));
   }
   document.getElementById('app').innerHTML = `
     <h1>🏁 몬스터 경마 <span class="dim small">프로토타입</span></h1>
@@ -406,7 +544,7 @@ function renderCreate(){
         <div class="panel cand ${i===candSel?'sel':''}" data-cand="${i}">
           <div style="display:flex;gap:12px;align-items:center">
             <div class="mon" style="background:${c.color}"></div>
-            <div><b>${esc(c.name)}</b><br><span class="dim">추천 작전: ${STYLES[c.style]}</span></div>
+            <div><b>${esc(c.name)}</b><br><span class="dim">추천 작전: ${STYLES[c.style]}</span> · ${aptHtml(c)}</div>
           </div>
           ${STATS.map(([k,l,col])=>`<div class="stat"><span>${l}</span><div class="bar"><i style="width:${c[k]/1.5}%;background:${col}"></i></div><span>${c[k]}</span></div>`).join('')}
         </div>`).join('')}
@@ -422,77 +560,202 @@ function renderCreate(){
   document.getElementById('startBtn').onclick = () => {
     const c = cands[candSel];
     const name = document.getElementById('nameIn').value.trim() || c.name;
-    S = { monster:{ ...c, name }, cls:0, pts:0, cond:2, fatigue:0, restProg:0, gold:50, facility:1, focus:'spd',
+    S = { v:2, stable:[], nextId:1, eggs:1, cls:0, pts:0, gold:50, facility:1,
           tickets:TICKET_MAX, ticketProg:0, last:Date.now(), clockOffset:0,
           rec:{ races:0, wins:0, top3:0, trophies:0 }, leagueDone:{}, log:[] };
+    const m = newMon({ ...c, name }, 'edu');
+    S.racerId = m.id;
     save(); screen = 'home'; render();
   };
 }
 
+// ================= 교육방침 고르기 / 알 부화 =================
+function openPolicy(m, onDone){
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `<div id="modal"><div class="panel">
+    <h2>${esc(m.name)}의 교육방침</h2>
+    <div class="small" style="margin-bottom:8px">오늘 일정이 없을 때 이 방침대로 스스로 움직여요(효율 ${AUTO_EFF*100}%). 일정 중에도 성향이 조금 붙어요.<br><span class="dim">졸업하거나 쉼터로 보낼 때까지 바꿀 수 없어요.</span></div>
+    <div class="polGrid">${Object.entries(POLICIES).map(([k,p])=>`<button data-pol="${k}">${p.n}<small>${p.d}</small></button>`).join('')}</div>
+    ${m.policy ? '' : ''}<div style="margin-top:10px;text-align:right"><button id="polCancel">취소</button></div>
+  </div></div>`;
+  root.querySelectorAll('[data-pol]').forEach(b => b.onclick = () => {
+    tickIdle();
+    const cur = eduMon(); if (cur && cur !== m) return;
+    m.policy = b.dataset.pol; m.status = 'edu'; m.auto = null;
+    root.innerHTML = ''; save();
+    if (onDone) onDone(); else render();
+  });
+  // 정책이 없는 교육 중 몬스터(처음 시작·이전 세이브)는 꼭 골라야 함
+  const cancel = document.getElementById('polCancel');
+  if (m.status === 'edu' && !m.policy) cancel.style.display = 'none';
+  cancel.onclick = () => root.innerHTML = '';
+}
+function hatchEgg(){
+  if (S.eggs < 1 || S.stable.length >= STABLE_MAX) return;
+  tickIdle();
+  S.eggs--;
+  const f = pick(STATS)[0];
+  const m = newMon({ name:genName(), color:genColor(), ...genStats(300, f) }, 'shelter');
+  save();
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `<div id="modal"><div class="panel" style="text-align:center">
+    <h2>🥚 알이 깨어났어요!</h2>
+    <div class="homeMon" style="background:${m.color};width:110px;height:110px"></div>
+    <div style="font-size:20px;font-weight:bold">${esc(m.name)}</div>
+    <div class="small" style="margin:4px 0 8px">추천 작전 ${STYLES[m.style]} · ${aptHtml(m)}</div>
+    <div style="text-align:left">${STATS.map(([k,l,col])=>`<div class="stat"><span>${l}</span><div class="bar"><i style="width:${m[k]/1.5}%;background:${col}"></i></div><span>${fmt(m[k])}</span></div>`).join('')}</div>
+    <div class="dim small" style="margin-top:6px">쉼터에서 기다려요.</div>
+    <div style="margin-top:12px;display:flex;gap:8px;justify-content:center">
+      ${eduMon() ? '' : `<button class="primary" id="hatchEdu">바로 교육 시작</button>`}<button id="hatchOk">확인</button></div>
+  </div></div>`;
+  document.getElementById('hatchOk').onclick = () => { root.innerHTML = ''; render(); };
+  const he = document.getElementById('hatchEdu');
+  if (he) he.onclick = () => openPolicy(m);
+}
+
 // ================= 화면: 홈 =================
-function modeLabel(){ return MODES.find(x=>x[0]===S.focus)[1]; }
 function renderHome(){
-  const m = S.monster, c = CLASSES[S.cls];
-  document.getElementById('app').innerHTML = `
-    <div style="max-width:560px;margin:0 auto">
-      <h1>🏁 몬스터 경마 <span class="dim small">프로토타입</span></h1>
-      <div class="panel" style="text-align:center">
-        <div class="homeMon" style="background:${m.color}"></div>
-        <div style="font-size:26px;font-weight:bold">${esc(m.name)}</div>
-        <div style="margin:4px 0 10px"><span class="acc">${c.n}</span> 클래스 · 전적 ${S.rec.races}전 ${S.rec.wins}승 · 🏆 ${S.rec.trophies}</div>
-        <div>컨디션 <span id="h_cond">${condHtml()}</span></div>
-        <div style="display:flex;align-items:center;gap:8px;max-width:320px;margin:8px auto">
-          <span style="width:40px">피로</span>
-          <div class="bar" style="flex:1"><i id="h_fat" style="width:${S.fatigue}%;background:${fatigueColor()}"></i></div>
-          <span id="h_fatv" style="width:30px">${fmt(S.fatigue)}</span>
-        </div>
-        <div class="dim" style="margin-top:6px">지금: <b id="h_mode" class="acc">${modeLabel()}</b> 중</div>
+  const m = eduMon(), c = CLASSES[S.cls];
+  const top = `<h1>🏁 몬스터 경마 <span class="dim small">프로토타입</span></h1>`;
+  const btns = `<div class="homeBtns">
+      <button class="huge" data-go="train">💪 교육</button>
+      <button class="huge" data-go="stable">🏠 마구간</button>
+      <button class="huge primary" data-go="hub">🏁 경주</button>
+    </div>
+    <div class="dim small" style="text-align:center;margin-top:10px" id="h_sub"></div>`;
+  if (!m){
+    document.getElementById('app').innerHTML = `${top}
+      <div class="panel" style="text-align:center;padding:30px 14px">
+        <div style="font-size:18px;margin-bottom:8px">지금 키우는 아이가 없어요</div>
+        <div class="dim small">마구간에서 쉼터의 아이를 골라 교육을 시작하세요.${S.eggs ? `<br>🥚 알이 ${S.eggs}개 있어요!` : ''}</div>
+      </div>${btns}`;
+    bindGo(); updateLive(); return;
+  }
+  document.getElementById('app').innerHTML = `${top}
+    <div class="panel" style="text-align:center;position:relative">
+      <div id="evBubble" class="evWrap"></div>
+      <div class="homeMon" id="eduMon" style="background:${m.color}"><span class="actE" id="h_actE"></span></div>
+      <div style="font-size:24px;font-weight:bold">${esc(m.name)}</div>
+      <div class="small" style="margin:2px 0 8px"><span class="acc">교육 중</span> · 방침 <b>${POLICIES[m.policy]?.n || '-'}</b> · ${c.n} 클래스 · ${m.rec.races}전 ${m.rec.wins}승</div>
+      <div>지금 <b id="h_act" class="acc"></b></div>
+      <div style="margin-top:4px">컨디션 <span id="h_cond">${condHtml(m)}</span></div>
+      <div style="display:flex;align-items:center;gap:8px;max-width:300px;margin:6px auto 0">
+        <span style="width:52px" class="small">피로</span>
+        <div class="bar" style="flex:1"><i id="h_fat"></i></div><span id="h_fatv" style="width:30px"></span>
       </div>
-      <div style="display:flex;gap:12px;margin-top:14px">
-        <button class="huge" data-go="train">💪 육성</button>
-        <button class="huge primary" data-go="hub">🏁 경주</button>
+      <div style="display:flex;align-items:center;gap:8px;max-width:300px;margin:4px auto 0">
+        <span style="width:52px" class="small">교육</span>
+        <div class="bar" style="flex:1"><i id="h_prog" style="background:#b08cff"></i></div><span id="h_progv" style="width:30px" class="small"></span>
       </div>
-      <div class="dim small" style="text-align:center;margin-top:10px" id="h_sub"></div>
-    </div>`;
+      <div id="h_sched" class="small" style="margin-top:8px"></div>
+    </div>${btns}`;
   bindGo();
   updateLive();
 }
 
-// ================= 화면: 육성 =================
+// ================= 화면: 교육 =================
+let draft = null; // 일정표 고르는 중인 값 (등록 전)
 function renderTrain(){
-  const m = S.monster, c = CLASSES[S.cls], nextC = CLASSES[Math.min(S.cls+1, CLASSES.length-1)];
-  const barMax = nextC.avg * 1.4;
+  const m = eduMon();
+  if (!m){
+    document.getElementById('app').innerHTML = `${header('💪 교육', true)}
+      <div class="panel" style="text-align:center;padding:24px">
+        <div style="margin-bottom:10px">지금 교육 중인 아이가 없어요</div>
+        <button class="primary" data-go="stable">🏠 마구간에서 고르기</button>
+      </div>`;
+    bindGo(); return;
+  }
+  const t = now(), active = schedActive(m, t), cur = slotOf(t);
+  if (!draft || draft.id !== m.id) draft = { id:m.id, slots: m.sched ? [...m.sched.slots] : ['nap','run','long','hunt'] };
+  const c = CLASSES[S.cls], nextC = CLASSES[Math.min(S.cls+1, CLASSES.length-1)], barMax = nextC.avg * 1.4;
   document.getElementById('app').innerHTML = `
     <div class="train">
-      ${header('💪 육성', true)}
-      <div class="panel">
-        <h2>능력치</h2>
-        ${STATS.map(([k,l,col])=>`<div class="stat"><span>${l}</span>
-          <div class="bar"><i id="bar_${k}" style="width:${Math.min(100,m[k]/barMax*100)}%;background:${col}"></i><b style="left:${c.avg/barMax*100}%"></b></div>
-          <span id="val_${k}">${fmt(m[k])} <span class="dim small">${grade(m[k],S.cls)}</span></span></div>`).join('')}
-        <div class="dim small">흰 선 = ${c.n} 클래스 평균</div>
-        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
-          <span style="width:52px">피로</span>
-          <div class="bar" style="flex:1"><i id="h_fat" style="width:${S.fatigue}%;background:${fatigueColor()}"></i></div>
-          <span id="h_fatv" style="width:30px">${fmt(S.fatigue)}</span>
+      ${header('💪 교육', true)}
+      <div class="panel" style="position:relative">
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:4px">
+          <div class="mon" id="eduMon" style="width:44px;height:44px;background:${m.color};position:relative"><span class="actE small" id="h_actE"></span></div>
+          <div style="flex:1;min-width:0"><b>${esc(m.name)}</b> <span class="dim small">${aptHtml(m)}</span><br><span class="small">지금 <b id="h_act" class="acc"></b></span></div>
         </div>
-        <div style="margin-top:4px">컨디션 <span id="h_cond">${condHtml()}</span></div>
+        <div id="evBubble" class="evWrap small"></div>
+        ${STATS.map(([k,l,col])=>`<div class="stat edu"><span>${l}</span>
+          <div class="bar"><i id="bar_${k}" style="background:${col}"></i><b style="left:${c.avg/barMax*100}%"></b></div>
+          <span><span id="val_${k}"></span> <span class="dim small" id="edu_${k}"></span></span></div>`).join('')}
+        <div class="dim small">흰 선 = ${c.n} 클래스 평균 · 회색 숫자 = 교육으로 오른 양 / 상한 ${EDU_CAP}</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
+          <span style="width:52px">피로</span>
+          <div class="bar" style="flex:1"><i id="h_fat"></i></div>
+          <span id="h_fatv" style="width:30px"></span>
+        </div>
+        <div style="margin-top:4px">컨디션 <span id="h_cond">${condHtml(m)}</span> · 교육 <span id="h_progv"></span></div>
       </div>
-      <div class="panel" style="margin-top:10px">
-        <h2>훈련 모드 <span class="dim small">자리를 비워도 계속 (최대 ${OFFLINE_CAP_H}시간)</span></h2>
-        <div class="modeGrid">${MODES.map(([k,l,d])=>`<button data-mode="${k}" class="${S.focus===k?'on':''}">${l}<small>${d}</small></button>`).join('')}</div>
-        <div class="dim small" style="margin-top:6px">피로 50↑ 효율 ↓·경주 컨디션 -1 · 피로 80↑ 효율 크게 ↓·컨디션 -2</div>
+      <div class="panel" style="margin-top:8px">
+        <h2>오늘 일정 <span class="dim small">하루 1번 등록 · 24시간 유효</span></h2>
+        <div id="schedInfo" class="small" style="margin-bottom:6px"></div>
+        ${SLOTS.map(([n,h],i)=>`<div class="slotRow ${i===cur?'cur':''}"><span>${i===cur?'▶ ':''}${n} <span class="dim small">${h}</span></span>
+          <select data-slot="${i}">${Object.entries(ACTS).map(([k,a])=>`<option value="${k}" ${draft.slots[i]===k?'selected':''}>${a.e} ${a.n}</option>`).join('')}</select></div>`).join('')}
+        <div class="dim small" style="margin:6px 0">🏃스피드 ⛰️스태미나 🪵파워 💧근성 🔎판단력 · 💤피로↓컨디션↑ · 💰골드</div>
+        <button class="primary" id="schedBtn" style="width:100%">${active ? '이 일정으로 다시 등록 (지금부터 24시간)' : '이 일정으로 등록 (지금부터 24시간)'}</button>
       </div>
-      <div class="panel" style="margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <div class="panel" style="margin-top:8px">
+        <h2>교육방침: ${POLICIES[m.policy]?.n || '-'}</h2>
+        <div class="small">${POLICIES[m.policy]?.d || ''}</div>
+        <div class="dim small" style="margin-top:4px">일정이 없을 때 이 방침대로 움직여요(효율 ${AUTO_EFF*100}%). 바꾸려면 마구간에서 쉼터로 보냈다가 다시 데려오세요.</div>
+      </div>
+      <div class="panel" style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <button id="facBtn" ${S.gold<facilityCost()?'disabled':''}>훈련장 Lv.${S.facility} → ${S.facility+1} (${facilityCost()}G)</button>
-        <span class="dim small">성장 +30% · 보유 <span id="gold">${S.gold}</span>G</span>
+        <span class="dim small">교육 효율 +30% · 보유 <span id="gold">${S.gold}</span>G</span>
       </div>
     </div>`;
   bindGo();
-  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { tickIdle(); S.focus = b.dataset.mode; save(); renderTrain(); });
+  document.querySelectorAll('[data-slot]').forEach(sel => sel.onchange = () => { draft.slots[+sel.dataset.slot] = sel.value; });
+  document.getElementById('schedBtn').onclick = () => {
+    tickIdle(); m.sched = { start:now(), slots:[...draft.slots] }; save(); renderTrain();
+  };
   document.getElementById('facBtn').onclick = () => { const cost=facilityCost(); if (S.gold<cost) return; tickIdle(); S.gold-=cost; S.facility++; save(); renderTrain(); };
+  updateLive();
 }
 function facilityCost(){ return Math.round(80 * Math.pow(S.facility, 1.6)); }
+
+// ================= 화면: 마구간 =================
+function renderStable(){
+  const e = eduMon();
+  const order = [...S.stable].sort((a,b)=>({edu:0,shelter:1,grad:2}[a.status] - {edu:0,shelter:1,grad:2}[b.status]) || a.id-b.id);
+  document.getElementById('app').innerHTML = `
+    ${header('🏠 마구간', true)}
+    <div class="panel" style="display:flex;align-items:center;gap:8px">
+      <div style="flex:1">마구간 <b>${S.stable.length}</b>/${STABLE_MAX} · 🥚 알 <b>${S.eggs}</b>개</div>
+      <button class="primary" id="hatchBtn" ${S.eggs<1||S.stable.length>=STABLE_MAX?'disabled':''}>알 부화</button>
+    </div>
+    ${S.eggs>0 && S.stable.length>=STABLE_MAX ? '<div class="dim small" style="margin:4px 2px">마구간이 가득 차서 부화할 수 없어요.</div>' : ''}
+    <div class="dim small" style="margin:6px 2px">한 번에 한 마리만 교육할 수 있어요. 교육 중인 아이는 쉼터로 보내지 않는 한 졸업까지 키워요.</div>
+    ${order.map(m=>`<div class="panel monRow">
+      <div style="display:flex;gap:10px;align-items:center">
+        <div class="mon" style="width:40px;height:40px;background:${m.color}"></div>
+        <div style="flex:1;min-width:0">
+          <b>${esc(m.name)}</b> <span class="tag t_${m.status}">${MON_STATUS[m.status]}</span>${m.id===S.racerId?' <span class="tag">출전</span>':''}<br>
+          <span class="small">${aptHtml(m)}</span>
+        </div>
+      </div>
+      <div class="small" style="margin-top:6px">${STATS.map(([k,l])=>`${l.slice(0,2)} ${fmt(m[k])}`).join(' · ')} <span class="dim">(합 ${sumStats(m)})</span></div>
+      <div class="small dim">${m.rec.races}전 ${m.rec.wins}승 · 컨디션 ${COND[effCond(m)]} · 피로 ${fmt(m.fatigue)}${m.status==='edu'?` · 방침 ${POLICIES[m.policy]?.n||'-'}`:''}${m.status!=='grad'?` · 교육 ${fmt(eduTotal(m))}/${EDU_CAP*STATS.length}`:''}</div>
+      <div class="btns" style="margin-top:6px">
+        ${m.status==='edu' ? `<button data-shelter="${m.id}">쉼터로 보내기</button>` : ''}
+        ${m.status==='shelter' ? `<button class="primary" data-edu="${m.id}" ${e?'disabled':''}>교육 시작</button>${e?'<span class="dim small" style="align-self:center">다른 아이가 교육 중</span>':''}` : ''}
+      </div>
+    </div>`).join('')}`;
+  bindGo();
+  document.getElementById('hatchBtn').onclick = hatchEgg;
+  document.querySelectorAll('[data-edu]').forEach(b => b.onclick = () => { if (eduMon()) return; openPolicy(monById(+b.dataset.edu)); });
+  document.querySelectorAll('[data-shelter]').forEach(b => b.onclick = () => {
+    const m = monById(+b.dataset.shelter);
+    const root = document.getElementById('modalRoot');
+    root.innerHTML = `<div id="modal"><div class="panel"><h2>${esc(m.name)}${J(m.name,'을','를').slice(m.name.length)} 쉼터로 보낼까요?</h2>
+      <div class="small">교육이 멈추고 오늘 일정과 교육방침이 지워져요. 교육으로 오른 능력치는 그대로 남아요.</div>
+      <div style="margin-top:12px;text-align:right;display:flex;gap:8px;justify-content:flex-end"><button id="shNo">취소</button><button class="primary" id="shYes">보내기</button></div></div></div>`;
+    document.getElementById('shNo').onclick = () => root.innerHTML = '';
+    document.getElementById('shYes').onclick = () => { tickIdle(); m.status = 'shelter'; m.policy = null; m.sched = null; m.auto = null; m.buff = 0; root.innerHTML = ''; save(); renderStable(); };
+  });
+}
 
 // ================= 화면: 경주 허브 =================
 function leagueInfo(){
@@ -510,13 +773,17 @@ function nextLeagueTimes(){
     .map(d => `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`);
 }
 function renderHub(){
+  const r = racer();
   document.getElementById('app').innerHTML = `
     <div style="max-width:720px;margin:0 auto">
       ${header('🏁 경주', true)}
       <div class="panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-          <div>컨디션 <span id="h_cond">${condHtml()}</span> · 피로 <span id="h_fatv">${fmt(S.fatigue)}</span></div>
-          <button id="snackBtn" ${S.gold<SNACK_COST||S.cond>=4?'disabled':''}>🍖 간식 (${SNACK_COST}G) · 컨디션 +1, 피로 -20</button>
+        <h2>출전 몬스터</h2>
+        <div class="racerPick">${S.stable.map(m=>`<button data-racer="${m.id}" class="${m.id===r.id?'on':''}"><span class="sq" style="background:${m.color}"></span>${esc(m.name)}<small>${MON_STATUS[m.status]} · ${COND[effCond(m)]}</small></button>`).join('')}</div>
+        <div class="small" style="margin-top:8px">${aptHtml(r)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px">
+          <div>컨디션 <span id="h_cond">${condHtml(r)}</span> · 피로 <span id="h_fatv">${fmt(r.fatigue)}</span></div>
+          <button id="snackBtn" ${S.gold<SNACK_COST||r.cond>=4?'disabled':''}>🍖 간식 (${SNACK_COST}G) · 컨디션 +1, 피로 -20</button>
         </div>
         <div class="dim small" style="margin-top:4px">골드 <span id="gold">${S.gold}</span>G</div>
       </div>
@@ -532,25 +799,43 @@ function renderHub(){
       </div>
     </div>`;
   bindGo();
+  document.querySelectorAll('[data-racer]').forEach(b => b.onclick = () => { S.racerId = +b.dataset.racer; save(); renderHub(); });
   document.getElementById('raceBtn').onclick = () => { if (S.tickets<1) return; tickIdle(); S.tickets--; save(); openStrategy(createRace(false)); };
-  document.getElementById('snackBtn').onclick = () => { if (S.gold<SNACK_COST||S.cond>=4) return; S.gold-=SNACK_COST; S.cond++; S.fatigue=Math.max(0,S.fatigue-20); save(); renderHub(); };
+  document.getElementById('snackBtn').onclick = () => { if (S.gold<SNACK_COST||r.cond>=4) return; S.gold-=SNACK_COST; r.cond++; r.fatigue=Math.max(0,r.fatigue-20); save(); renderHub(); };
   updateLive();
 }
 
 // ================= 실시간 갱신 (1초마다) =================
 function updateLive(){
-  if (!S || !S.monster || race) return;
+  if (!S || !S.stable || !S.stable.length || race) return;
   tickIdle();
-  const set = (id, html) => { const e = document.getElementById(id); if (e) e.innerHTML = html; };
-  const m = S.monster, c = CLASSES[S.cls], nextC = CLASSES[Math.min(S.cls+1, CLASSES.length-1)], barMax = nextC.avg*1.4;
-  for (const [k] of STATS){
-    set('val_'+k, `${fmt(m[k])} <span class="dim small">${grade(m[k],S.cls)}</span>`);
-    const b = document.getElementById('bar_'+k); if (b) b.style.width = Math.min(100, m[k]/barMax*100)+'%';
+  const set = (id, html) => { const e = document.getElementById(id); if (e && e.innerHTML !== String(html)) e.innerHTML = html; };
+  const m = eduMon(), t = now();
+  if (m && (screen === 'home' || screen === 'train')){
+    const nextC = CLASSES[Math.min(S.cls+1, CLASSES.length-1)], barMax = nextC.avg*1.4;
+    for (const [k] of STATS){
+      set('val_'+k, `${fmt(m[k])}`);
+      set('edu_'+k, `+${fmt(m.edu[k])}`);
+      const b = document.getElementById('bar_'+k); if (b) b.style.width = Math.min(100, m[k]/barMax*100)+'%';
+    }
+    const [key, auto] = currentAct(m, t);
+    set('h_act', `${actLabel(key)}${auto ? ' <span class="dim small">(방침대로)</span>' : ''}`);
+    set('h_actE', ACTS[key].e);
+    set('h_cond', condHtml(m));
+    const f = document.getElementById('h_fat'); if (f){ f.style.width = m.fatigue+'%'; f.style.background = fatigueColor(m); }
+    set('h_fatv', fmt(m.fatigue));
+    const tot = eduTotal(m), p = document.getElementById('h_prog'); if (p) p.style.width = Math.min(100, tot/(EDU_CAP*STATS.length)*100)+'%';
+    set('h_progv', eduReady(m) ? '<b class="good">합숙 준비 완료!</b>' : `${fmt(tot)}/${EDU_READY}`);
+    const left = m.sched ? m.sched.start + SCHED_MIN*60000 - t : 0;
+    const schedTxt = schedActive(m, t) ? `오늘 일정 남은 시간 <b>${fmtDur(left)}</b>${m.buff > t ? ` · <span class="good">칭찬 효과 ${fmtDur(m.buff - t)}</span>` : ''}`
+      : `<span class="bad">오늘 일정이 없어요</span> — 교육방침(${POLICIES[m.policy]?.n || '-'})대로 움직이는 중`;
+    set('h_sched', schedTxt);
+    set('schedInfo', schedTxt);
   }
-  set('h_cond', condHtml());
-  const f = document.getElementById('h_fat'); if (f){ f.style.width = S.fatigue+'%'; f.style.background = fatigueColor(); }
-  set('h_fatv', fmt(S.fatigue));
-  set('h_mode', modeLabel());
+  if (screen === 'hub'){
+    const r = racer();
+    set('h_cond', condHtml(r)); set('h_fatv', fmt(r.fatigue));
+  }
   set('gold', S.gold);
   set('tickets', S.tickets);
   set('ticketNext', S.tickets >= TICKET_MAX ? '(가득 참)' : `· 다음 출전권까지 ${fmtDur((1-S.ticketProg)*TICKET_MIN*60000)}`);
@@ -559,7 +844,7 @@ function updateLive(){
   set('h_sub', `출전권 ${S.tickets}/${TICKET_MAX} · ${li.open && !li.done ? '<span class="good">🏆 정기 리그 접수 중!</span>' : `다음 정기 리그까지 ${fmtDur(li.opensIn)}`}`);
   const lb = document.getElementById('leagueBox');
   if (lb){
-    let html = `<h2>🏆 정기 리그 <span class="dim small">매시 00분·30분 시작, 10분간 접수 · 12마리 · 보상 3배</span></h2>`;
+    let html = `<h2>🏆 정기 리그 <span class="dim small">매시 00분·30분 시작, 10분간 접수 · 12마리 · 보상 3배 · 3착 안이면 🥚</span></h2>`;
     if (li.open && !li.done) html += `<div style="margin:8px 0" class="good">접수 중! ${li.closesIn!=null?`마감까지 ${fmtDur(li.closesIn)}`:''}</div><button class="primary big" id="leagueBtn">리그 출전</button>`;
     else if (li.open && li.done) html += `<div style="margin:8px 0" class="dim">이번 리그는 이미 출전했어요</div>`;
     else html += `<div style="margin:8px 0">다음 리그까지 <b>${fmtDur(li.opensIn)}</b></div>`;
@@ -569,24 +854,75 @@ function updateLive(){
       if (btn) btn.onclick = () => { const l2 = leagueInfo(); if (!l2.open || l2.done) return; tickIdle(); S.leagueDone[l2.id] = true; save(); openStrategy(createRace(true)); };
     }
   }
+  drawEvent();
   save();
 }
+
+// ================= 화면 이벤트 (화면을 보고 있을 때만) =================
+const EVENTS = [
+  { t:'넘어졌어요!', b:[['일으켜 주기', m => { m.cond = Math.min(4, m.cond+1); return '컨디션 +1'; }]] },
+  { t:'뭔가 반짝이는 걸 주웠어요', b:[['확인하기', () => { const g = Math.round(rnd(15,40)); S.gold += g; return `+${g}G`; }]] },
+  { t:'꾀부리는 중…', b:[
+      ['혼내기', m => { const a = ACTS[currentAct(m, now())[0]]; const k = a.stat || pick(STATS)[0]; const g = eduGain(m, k, 4); return g > 0 ? `${STAT_NAME[k]} +${g.toFixed(1)}` : `${STAT_NAME[k]}는 이미 상한이에요`; }],
+      ['봐주기', m => { m.fatigue = Math.max(0, m.fatigue-15); return '피로 -15'; }]] },
+  { t:'자랑하고 싶어 해요', b:[['칭찬하기', m => { m.buff = now() + 3600000; return '1시간 동안 교육 효율 +30%'; }]] },
+  { t:'배고파 보여요', b:[['간식 주기', m => { m.fatigue = Math.max(0, m.fatigue-10); return '피로 -10'; }]] },
+];
+const EV = { next: Date.now() + rnd(...EV_GAP)*1000, cur:null, msg:null, sig:'' };
+function evGap(m){ return rnd(...EV_GAP) * 1000 * ((POLICIES[m.policy] || {}).ev || 1); }
+function drawEvent(force){
+  const m = eduMon(), wall = Date.now();
+  const watching = m && m.policy && !race && (screen === 'home' || screen === 'train') && document.visibilityState === 'visible' && !document.getElementById('modal');
+  if (!watching){ EV.cur = null; EV.next = Math.max(EV.next, wall + 60000); }
+  else {
+    if (EV.cur && wall > EV.cur.until) { EV.cur = null; EV.next = wall + evGap(m); }
+    if (!EV.cur && !EV.msg && wall >= EV.next) EV.cur = { e: Math.floor(Math.random()*EVENTS.length), until: wall + EV_LIFE*1000 };
+  }
+  if (EV.msg && wall > EV.msg.until) EV.msg = null;
+  const el = document.getElementById('evBubble'); if (!el) return;
+  const sig = EV.cur ? 'e'+EV.cur.e+EV.cur.until : EV.msg ? 'm'+EV.msg.until : '';
+  if (sig !== EV.sig || force){
+    EV.sig = sig;
+    if (EV.cur){
+      const ev = EVENTS[EV.cur.e];
+      el.innerHTML = `<div class="bubble">💬 <b>${esc(m.name)}</b>: ${ev.t}<div class="btns" style="justify-content:center;margin-top:6px">${ev.b.map((x,i)=>`<button class="primary" data-ev="${i}">${x[0]}</button>`).join('')}</div><div class="evTime"><i id="evTime"></i></div></div>`;
+      el.querySelectorAll('[data-ev]').forEach(b => b.onclick = () => {
+        if (!EV.cur) return;
+        tickIdle();
+        const res = ev.b[+b.dataset.ev][1](eduMon());
+        EV.cur = null; EV.next = Date.now() + evGap(m);
+        EV.msg = { t: res, until: Date.now() + 2500 };
+        save(); drawEvent(true); updateLive();
+      });
+    } else if (EV.msg) el.innerHTML = `<div class="bubble good">✨ ${esc(EV.msg.t)}</div>`;
+    else el.innerHTML = '';
+  }
+  const tb = document.getElementById('evTime'); if (tb && EV.cur) tb.style.width = Math.max(0, (EV.cur.until - wall)/(EV_LIFE*1000)*100) + '%';
+}
+document.addEventListener('visibilitychange', () => drawEvent());
+
+// ================= 자리 비운 동안 =================
 function showAwayReport(r){
-  if (r.minutes < 1) return;
-  const b = r.before, m = S.monster;
+  if (!r || r.minutes < 5 || !r.mon || !r.before) return;
+  const b = r.before, m = r.mon;
   const lines = STATS.map(([k,l]) => { const d = m[k]-b[k]; return d >= 0.05 ? `<div class="stat"><span>${l}</span><span class="good">+${d.toFixed(1)}</span><span>${fmt(m[k])}</span></div>` : ''; }).join('');
-  const fd = S.fatigue - b.fatigue;
+  const acts = Object.entries(r.rep.acts).sort((x,y)=>y[1]-x[1]).map(([k,min])=>`${actLabel(k)} ${fmtDur(min*60000)}`).join('<br>');
+  const fd = m.fatigue - b.fatigue;
+  const t = now();
   showModal(`<h2>돌아오셨네요!</h2>
     <div>자리를 비운 시간: <b>${fmtDur(r.minutes*60000)}</b>${r.minutes > r.capped ? ` <span class="dim small">(최대 ${OFFLINE_CAP_H}시간만 반영)</span>` : ''}</div>
-    <div style="margin:10px 0">${esc(J(m.name,'은','는'))} 그동안 <b>${S.focus==='rest' ? '푹 쉬었어요' : modeLabel()+'을 했어요'}</b>.</div>${lines}
-    <div class="stat"><span>피로</span><span class="${fd>0?'bad':'good'}">${fd>=0?'+':''}${fd.toFixed(0)}</span><span>${fmt(S.fatigue)}</span></div>
-    ${S.cond !== b.cond ? `<div>컨디션 ${COND[b.cond]} → <b class="good">${COND[S.cond]}</b></div>` : ''}
+    <div style="margin:10px 0">${esc(J(m.name,'은','는'))} 그동안<br><span class="small">${acts}</span>
+      ${r.rep.auto >= 1 ? `<div class="dim small" style="margin-top:4px">그중 ${fmtDur(r.rep.auto*60000)}은 일정이 없어 교육방침대로 움직였어요.</div>` : ''}</div>${lines}
+    <div class="stat"><span>피로</span><span class="${fd>0?'bad':'good'}">${fd>=0?'+':''}${fd.toFixed(0)}</span><span>${fmt(m.fatigue)}</span></div>
+    ${m.cond !== b.cond ? `<div>컨디션 ${COND[b.cond]} → <b class="${m.cond>b.cond?'good':'bad'}">${COND[m.cond]}</b></div>` : ''}
+    ${r.rep.gold ? `<div>아르바이트 +${r.rep.gold}G</div>` : ''}
+    ${!schedActive(m, t) ? '<div class="bad" style="margin-top:8px">오늘 일정이 없어요. 교육 화면에서 새 일정을 등록해 주세요.</div>' : ''}
     <div style="margin-top:8px">출전권 ${S.tickets}/${TICKET_MAX}</div>`);
 }
 function showModal(html){
   const root = document.getElementById('modalRoot');
   root.innerHTML = `<div id="modal"><div class="panel">${html}<div style="margin-top:14px;text-align:right"><button class="primary" id="modalOk">확인</button></div></div></div>`;
-  document.getElementById('modalOk').onclick = () => root.innerHTML = '';
+  document.getElementById('modalOk').onclick = () => { root.innerHTML = ''; render(); };
 }
 function renderGear(){
   let g = document.getElementById('gear');
@@ -597,15 +933,18 @@ function renderGear(){
 function showDebug(){
   const d = document.createElement('div'); d.id = 'debugBox'; d.className = 'panel';
   d.innerHTML = `<div class="btns" style="flex-direction:column">
-    <button data-skip="10">+10분</button><button data-skip="60">+1시간</button><button data-skip="480">+8시간</button>
+    <button data-skip="10">+10분</button><button data-skip="60">+1시간</button><button data-skip="360">+6시간</button><button data-skip="1440">+24시간</button>
+    <button id="evNow">이벤트 지금</button><button id="eggAdd">알 +1</button>
     <button id="forceLeague">리그 지금 열기</button><button id="resetBtn">초기화</button></div>`;
   document.getElementById('stage').appendChild(d);
   d.querySelectorAll('[data-skip]').forEach(b => b.onclick = () => {
     S.clockOffset = (S.clockOffset||0) + (+b.dataset.skip)*60000;
-    const r = tickIdle(); save(); render(); if (r) showAwayReport(r);
+    const r = tickIdle(); save(); render(); showAwayReport(r);
   });
+  d.querySelector('#evNow').onclick = () => { EV.next = 0; EV.cur = null; EV.msg = null; drawEvent(); };
+  d.querySelector('#eggAdd').onclick = () => { S.eggs++; save(); render(); };
   d.querySelector('#forceLeague').onclick = () => { const li = leagueInfo(); S.forceLeague = li.id; delete S.leagueDone[li.id]; save(); render(); };
-  d.querySelector('#resetBtn').onclick = () => { if (confirm('저장 데이터를 지우고 처음부터 시작할까요?')) { try { localStorage.removeItem(SAVE_KEY); } catch(e){} S=null; cands=null; d.remove(); render(); } };
+  d.querySelector('#resetBtn').onclick = () => { if (confirm('저장 데이터를 지우고 처음부터 시작할까요?')) { try { localStorage.removeItem(SAVE_KEY); } catch(e){} S=null; cands=null; draft=null; d.remove(); render(); } };
 }
 
 // ================= 경주 전: 작전 선택 =================
@@ -614,7 +953,7 @@ function openStrategy(R){
   const me = R.field.find(m=>m.isMe);
   const counts = { front:0, lead:0, mid:0, back:0 };
   R.field.forEach(m => { if (!m.isMe) counts[m.style]++; });
-  let sel = S.monster.style;
+  let sel = R.mon.style;
   const draw = () => {
     document.getElementById('app').innerHTML = `
       <div style="max-width:760px;margin:0 auto">
@@ -630,7 +969,7 @@ function openStrategy(R){
       </div>`;
     document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { sel = b.dataset.st; draw(); });
     document.getElementById('decide').onclick = () => {
-      S.monster.style = sel; me.style = sel; save();
+      R.mon.style = sel; me.style = sel; save();
       rankField(R); openPaddock(R);
     };
   };
@@ -647,7 +986,7 @@ function openPaddock(R){
       <h1>${R.isLeague?'🏆':'🏁'} ${R.title} · ${R.venue} ${R.dName} ${R.D}m</h1>
       <div class="panel">
         <h2>출전표</h2>
-        <div style="margin-bottom:10px">${esc(J(me.name,'은','는'))} <b class="acc">${me.pop}번 인기</b> · ${STYLES[me.style]} 작전 · 컨디션 ${COND[me.cond]}</div>
+        <div style="margin-bottom:10px">${esc(J(me.name,'은','는'))} <b class="acc">${me.pop}번 인기</b> · ${STYLES[me.style]} 작전 · 컨디션 ${COND[me.cond]} · ${R.dName} 적성 <b>${APT_MARK[aptFor(me, R.D)]}</b></div>
         <table>
           <tr><th>번</th><th>이름</th><th>예상</th><th>작전</th><th>컨디션</th><th>인기</th></tr>
           ${byGate.map(m=>`<tr class="${m.isMe?'me':''}"><td>${m.no}</td><td><span class="sq" style="background:${m.color}"></span>${esc(m.name)}</td>
@@ -1192,18 +1531,26 @@ function showResult(R, cheers){
   const mult = (R.isLeague ? 3 : 1) * (1 + R.cls*0.5);
   const gold = Math.round((PLACE_GOLD[place-1]||5) * mult);
   const pts = (PLACE_PTS[place-1]||0) * (R.isLeague ? 2 : 1);
+  const mon = R.mon;
+  tickIdle();
+  // 경주에서 얻는 소량 성장은 졸업 전 몬스터만 (졸업하면 능력치 고정)
   const statGain = {};
-  const times = place === 1 ? 3 : place <= 3 ? 2 : 1;
-  for (let i=0;i<times;i++){ const k = pick(STATS)[0]; const g = rnd(2,5)*(1+R.cls*0.3); S.monster[k] += g; statGain[k] = (statGain[k]||0) + g; }
+  if (mon.status !== 'grad'){
+    const times = place === 1 ? 3 : place <= 3 ? 2 : 1;
+    for (let i=0;i<times;i++){ const k = pick(STATS)[0]; const g = rnd(2,5)*(1+R.cls*0.3); mon[k] += g; statGain[k] = (statGain[k]||0) + g; }
+  }
   S.gold += gold; S.pts += pts;
   S.rec.races++; if (place===1) S.rec.wins++; if (place<=3) S.rec.top3++;
+  mon.rec.races++; if (place===1) mon.rec.wins++; if (place<=3) mon.rec.top3++;
   if (R.isLeague && place===1) S.rec.trophies++;
-  const oldCond = S.cond, oldFat = S.fatigue;
-  S.fatigue = Math.min(100, S.fatigue + 10);
+  const egg = R.isLeague && place <= 3;
+  if (egg) S.eggs++;
+  const oldCond = mon.cond, oldFat = mon.fatigue;
+  mon.fatigue = Math.min(100, mon.fatigue + 10);
   const roll = Math.random();
-  if (place === 1 && roll < 0.5) S.cond = Math.min(4, S.cond+1);
-  else if (roll < 0.2) S.cond = Math.min(4, S.cond+1);
-  else if (roll < 0.45) S.cond = Math.max(0, S.cond-1);
+  if (place === 1 && roll < 0.5) mon.cond = Math.min(4, mon.cond+1);
+  else if (roll < 0.2) mon.cond = Math.min(4, mon.cond+1);
+  else if (roll < 0.45) mon.cond = Math.max(0, mon.cond-1);
   let promo = '';
   const oldCls = S.cls;
   if (S.pts >= PROMOTE_PTS && S.cls < CLASSES.length-1){ S.cls++; S.pts = 0; promo = `🎉 ${CLASSES[S.cls].n} 클래스로 승급했어요! 상대가 강해져요.`; }
@@ -1224,7 +1571,8 @@ function showResult(R, cheers){
           <div class="dim">${esc(me.m.name)} · ${me.m.pop}번 인기 → ${place}착 · 응원 ${cheers}번</div>
           <div style="margin-top:12px">+${gold}G · 승급 포인트 +${pts}</div>
           <div class="small" style="margin-top:4px">${Object.entries(statGain).map(([k,g])=>`${STAT_NAME[k]} +${g.toFixed(1)}`).join(' · ')}</div>
-          <div class="small" style="margin-top:4px">컨디션 ${COND[oldCond]} → <b>${COND[S.cond]}</b> · 피로 ${fmt(oldFat)} → ${fmt(S.fatigue)}</div>
+          <div class="small" style="margin-top:4px">컨디션 ${COND[oldCond]} → <b>${COND[mon.cond]}</b> · 피로 ${fmt(oldFat)} → ${fmt(mon.fatigue)}</div>
+          ${egg ? `<div style="margin-top:10px" class="acc">🥚 알을 받았어요! 마구간에서 부화할 수 있어요.</div>` : ''}
           ${promo ? `<div style="margin-top:10px" class="acc">${promo}</div>` : ''}
         </div>
         <div class="panel">
@@ -1261,10 +1609,10 @@ addEventListener('resize', fitStage);
 // ================= 시작 =================
 S = load();
 migrate();
-if (S && S.monster){
+if (S && S.stable){
   const r = tickIdle(); save();
   render();
-  if (r) showAwayReport(r);
+  showAwayReport(r);
 } else render();
 setInterval(updateLive, 1000);
 </script>

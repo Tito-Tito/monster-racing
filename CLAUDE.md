@@ -13,11 +13,13 @@
 - 게임 전체가 `index.html` 파일 하나다(바닐라 JS + canvas, 외부 라이브러리 없음).
 - 화면은 720×1280 고정 비율로 확대·축소해 어떤 기기에서도 같게 보인다. 내부 좌표는 360×640(×2).
 - 나중에 Godot으로 옮길 예정이므로, 브라우저에만 있는 기능에 깊게 의존하지 않는다.
-- 화면 구분: 홈 / 육성 / 경주.
+- 화면 구분: 홈 / 교육 / 마구간 / 경주.
+- 육성 구조: 마구간(여러 몬스터, 알 부화) → 한 번에 한 마리만 교육(하루 1회 일정 + 교육방침 + 화면 이벤트) → (예정) 합숙 → 졸업. 명세는 `docs/합숙-육성-명세.md`(git 제외).
 - 경주 흐름: 작전 선택 → 출전표 → 타이틀 카드 → 게이트 → 경주(중계·해설 3줄, 좌상단 컷인) → 착순 게시판 → 우승 연출 → 결과.
 
 ## 밸런스
-- 수치는 `index.html` 위쪽 상수에 있다: `SPD_K`, `GUT_K`, `POW_K`, `WIS_K`, `WIS_ERR`, `WIS_ECO`, `COND_MUL`, `STYLE_PACE`, `STYLE_SPURT`.
+- 수치는 `index.html` 위쪽 상수에 있다: `SPD_K`, `GUT_K`, `POW_K`, `WIS_K`, `WIS_ERR`, `WIS_ECO`, `COND_MUL`, `STYLE_PACE`, `STYLE_SPURT`, `APT_MUL`(거리 적성).
+- 교육 수치: `ACTS`, `ACT_MAIN`/`ACT_SUB`, `POLICIES`, `EDU_CAP`/`EDU_READY`, `AUTO_EFF`, `COND_GROW`.
 - 바꾼 뒤에는 `makeNpc` / `initSim` / `stepSim`으로 수천 판 시뮬레이션을 돌려 각질별·능력치별 우승률이 한쪽으로 쏠리지 않는지 확인한다.
 
 ## 하지 않을 것
