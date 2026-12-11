@@ -159,32 +159,53 @@
   .tag.t_edu { background:#c9952a; color:#14161c; font-weight:bold; }
   .tag.t_grad { background:#3d5a8a; color:#fff; }
   .tag.t_care { background:#2d4a3a; color:#bfe8cf; }
-  /* 돌보기(기존 게임 대역): 휴대용 액정 장난감 느낌 */
+  /* 돌보기(기존 게임 대역): 화면 전체가 방 */
   .careLink { display:block; width:100%; margin-top:8px; padding:10px; border-radius:12px; background:#3a2a36; border:1px solid #6b4a63; color:#f4c6dc; font-weight:bold; }
   .careLink span { font-weight:normal; font-size:11px; color:#c99ab3; margin-left:4px; }
-  .careDev { background:linear-gradient(#f6bfd0,#e78fac); border-radius:30px; padding:16px 14px 18px; box-shadow:inset 0 -6px 0 #0002, inset 0 4px 0 #fff5; }
-  .lcd { position:relative; height:230px; border-radius:14px; border:6px solid #5b5f4a; overflow:hidden; color:#2e3422; font-family:monospace;
-    background-color:#b9c98f; background-image:repeating-linear-gradient(0deg,#0000 0 3px,#00000012 3px 4px), repeating-linear-gradient(90deg,#0000 0 3px,#00000012 3px 4px); }
-  .lcdTop { display:flex; justify-content:space-between; padding:6px 10px; font-size:13px; font-weight:bold; }
-  .lcdPet { position:absolute; bottom:30px; left:50%; animation:petWalk 7s steps(14) infinite; }
-  .lcdPet i { position:relative; display:block; border-radius:6px; border:3px solid #2e3422; animation:petHop .6s steps(2) infinite; }
-  .lcdPet i::after { content:''; position:absolute; top:28%; left:22%; width:4px; height:4px; background:#2e3422; box-shadow:calc(var(--w) * .38) 0 #2e3422; }
-  @keyframes petWalk { 0% { transform:translateX(-100px); } 50% { transform:translateX(40px) scaleX(1); } 50.1% { transform:translateX(40px) scaleX(-1); } 100% { transform:translateX(-100px) scaleX(-1); } }
-  @keyframes petHop { 50% { transform:translateY(-4px); } }
-  .lcdGround { position:absolute; left:0; right:0; bottom:26px; border-top:3px dotted #2e3422; }
-  .lcdBar { position:absolute; bottom:5px; left:10px; right:10px; display:flex; gap:2px; align-items:center; font-size:11px; font-weight:bold; }
-  .lcdBar span { margin:0 4px; } .lcdBar b { flex:1; height:9px; border:1px solid #2e3422; } .lcdBar b.on { background:#2e3422; }
-  .lcdEmpty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; font-weight:bold; }
-  .lcdEmpty small { font-weight:normal; }
-  .lcdFx { position:absolute; font-size:20px; animation:fxUp 1s forwards; pointer-events:none; }
-  @keyframes fxUp { to { transform:translateY(-30px); opacity:0; } }
-  .careBtns { display:flex; justify-content:space-around; margin-top:14px; }
-  .careBtns button { width:78px; height:78px; border-radius:50%; background:#fff7; border:3px solid #0002; color:#4a2236; font-size:13px; font-weight:bold; padding:0;
-    display:flex; flex-direction:column; align-items:center; justify-content:center; box-shadow:0 4px 0 #0002; }
-  .careBtns button:active { transform:translateY(3px); box-shadow:0 1px 0 #0002; }
-  .careBtns button:disabled { opacity:.45; }
   .careBtns button:hover:not(:disabled) { background:#fffa; } .careLink:hover:not(:disabled) { background:#4a3446; }
-  .careBtns button span { font-size:26px; line-height:1.1; }
+  #app.careFull { padding:0; overflow:hidden; }
+  .room { position:absolute; inset:0; overflow:hidden; background:linear-gradient(#f3dcc0 0 255px, #b98a5e 255px 262px, #d6a878 262px); color:#3b2a1e; }
+  .room .floorLines { position:absolute; left:0; right:0; top:262px; bottom:0; background:repeating-linear-gradient(90deg,#0000 0 58px,#00000014 58px 60px); }
+  .room .win { position:absolute; left:126px; top:92px; width:108px; height:88px; border:6px solid #fff; border-radius:6px; background:linear-gradient(#9fd3f5,#d8effc); box-shadow:0 3px 0 #0002; }
+  .room .win::after { content:''; position:absolute; left:50%; top:0; bottom:0; border-left:4px solid #fff; }
+  .room .rug { position:absolute; left:80px; top:390px; width:200px; height:70px; border-radius:50%; background:#e9a3b4; opacity:.75; }
+  .room .bed { position:absolute; right:16px; top:282px; width:64px; height:40px; border-radius:10px 10px 6px 6px; background:#8fb3e8; box-shadow:inset 0 10px 0 #fff8; }
+  .topBar { position:absolute; left:0; right:0; top:0; height:56px; display:flex; align-items:center; padding:0 10px; gap:8px; background:#fff6; z-index:3; }
+  .profile { width:40px; height:40px; border-radius:50%; background:linear-gradient(135deg,#ffd27a,#ff9fb8); border:3px solid #fff; display:flex; align-items:center; justify-content:center; font-size:20px; flex:none; }
+  .money { flex:1; display:flex; justify-content:center; }
+  .money > span { background:#fff; border-radius:14px; padding:4px 14px; font-weight:bold; box-shadow:0 2px 0 #0002; }
+  .burger { width:40px; height:40px; flex:none; border-radius:10px; background:#fff; border:none; color:#3b2a1e; font-size:20px; padding:0; box-shadow:0 2px 0 #0002; }
+  .eduSwitch { position:absolute; left:10px; top:64px; z-index:3; background:#ffcc4d; color:#14161c; border:none; border-radius:16px; padding:6px 12px; font-weight:bold; font-size:13px; box-shadow:0 3px 0 #0003; }
+  .burger:hover:not(:disabled), .eduSwitch:hover:not(:disabled) { filter:brightness(1.05); background-color:inherit; }
+  .petInfo { position:absolute; right:10px; top:64px; z-index:3; background:#fff9; border-radius:12px; padding:4px 10px; font-size:12px; text-align:right; }
+  .petInfo .gbar { display:inline-flex; gap:2px; vertical-align:middle; margin-left:4px; } .petInfo .gbar b { width:8px; height:8px; border:1px solid #3b2a1e; } .petInfo .gbar b.on { background:#3b2a1e; }
+  .pet { position:absolute; z-index:2; transition:left 2.4s linear, top 2.4s linear; }
+  .pet i { position:relative; display:block; border-radius:8px; border:3px solid #3b2a1e; animation:petHop .6s ease-in-out infinite alternate; }
+  .pet.flip i { transform:scaleX(-1); }
+  .pet i::after { content:''; position:absolute; top:28%; left:22%; width:5px; height:5px; border-radius:50%; background:#3b2a1e; box-shadow:calc(var(--w) * .36) 0 #3b2a1e; }
+  .pet.sleep i { animation:none; transform:scaleY(.8) translateY(10%); } .pet.sleep i::after { height:2px; top:34%; }
+  .pet .zz { position:absolute; right:-14px; top:-18px; font-size:16px; }
+  @keyframes petHop { to { translate:0 -4px; } }
+  .eggSpot { position:absolute; left:130px; top:340px; width:100px; text-align:center; font-weight:bold; font-size:13px; z-index:2; }
+  .eggSpot div { font-size:56px; animation:shake 1.2s ease-in-out infinite; }
+  .careFx { position:absolute; z-index:4; font-size:22px; animation:fxUp 1s forwards; pointer-events:none; }
+  @keyframes fxUp { to { transform:translateY(-34px); opacity:0; } }
+  .needs { position:absolute; left:0; right:0; bottom:0; height:104px; display:flex; justify-content:space-around; align-items:center; padding:0 8px; background:#fff7; z-index:3; }
+  .need { width:60px; display:flex; flex-direction:column; align-items:center; gap:3px; background:none; border:none; padding:0; color:#3b2a1e; font-size:11px; font-weight:bold; }
+  .need:hover:not(:disabled) { background:none; }
+  .need .box { position:relative; width:56px; height:56px; border-radius:10px; background:#fff; border:3px solid #3b2a1e; overflow:hidden; }
+  .need .box i { position:absolute; left:0; right:0; bottom:0; transition:height .4s; }
+  .need .box span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:24px; }
+  .need:active .box { transform:scale(.94); }
+  .need:disabled { opacity:.5; }
+  .sideMenu { position:absolute; inset:0; z-index:9; background:#0006; }
+  .sideMenu .sm { position:absolute; right:0; top:0; bottom:0; width:240px; background:#fffaf2; color:#3b2a1e; padding:16px 12px; overflow-y:auto; animation:smIn .2s; }
+  @keyframes smIn { from { transform:translateX(100%); } }
+  .sideMenu h3 { margin:6px 0 10px; font-size:15px; }
+  .sideMenu .it { display:block; width:100%; text-align:left; margin-bottom:6px; background:#fff; color:#3b2a1e; border:1px solid #e3d3bd; border-radius:10px; padding:10px; font-weight:bold; }
+  .sideMenu .it small { display:block; font-weight:normal; color:#8a7560; font-size:11px; margin-top:2px; }
+  .sideMenu .it:hover:not(:disabled) { background:#fff3e0; }
+  .sideMenu .it:disabled { opacity:.45; }
   .monRow { margin-top:8px; padding:10px 12px; }
 </style>
 </head>
@@ -259,7 +280,9 @@ const MON_STATUS = { edu:'교육 중', wait:'대기', grad:'졸업' };
 // 기존 돌보기 게임 쪽 정보 (프로토타입에서는 가짜 목록으로 대신함)
 const STAGES = ['유아','청소년','성체'];
 const CARE_WHERE = { raising:'키우는 중', shelter:'쉼터' };
-const GROW_NEED = [10, 20];                // 돌보기 대역: 다음 단계까지 필요한 성장 포인트(먹이 1번 = 1)
+const GROW_NEED = [10, 20];                // 돌보기 대역: 다음 단계까지 필요한 성장 포인트(돌봐 줄 때마다 +1)
+// 돌보기 대역의 만족도: [키, 이름, 그림, 행동 이름, 한 번에 오르는 양, 시간당 줄어드는 양]
+const NEEDS = [['food','밥','🍚','밥 주기',30,6], ['bath','목욕','🛁','씻기기',40,4], ['pet','쓰다듬기','🤚','쓰다듬기',25,5], ['sleep','수면','🌙','재우기',50,3], ['ill','병','💊','약 먹이기',40,0]];
 // 거리 적성: 0 ✕ · 1 △ · 2 ○ · 3 ◎ → 최고 속도 배율
 const APT_MARK = ['✕','△','○','◎'];
 const APT_MUL = [0.97, 0.985, 0.995, 1.00];
@@ -605,7 +628,7 @@ function marginText(dt){
 
 // ================= 화면 공통 =================
 let screen = 'home', race = null, cands = null, candSel = 0;
-function go(s){ screen = s; render(); document.getElementById('app').scrollTop = 0; }
+function go(s){ document.getElementById('sideMenu')?.remove(); screen = s; render(); document.getElementById('app').scrollTop = 0; }
 function newGame(){
   S = { v:3, stable:[], nextId:1, care:{ pets:[], nextCid:1 }, hall:[], started:false, cls:0, pts:0, gold:50, facility:1,
         tickets:TICKET_MAX, ticketProg:0, last:Date.now(), clockOffset:0,
@@ -618,6 +641,7 @@ function render(){
   // 첫 접속: 돌보기(기존 게임) 화면에서 시작 → '경마장' 버튼 → 교육할 아이 고르기
   if (!S){ newGame(); screen = 'care'; }
   if (!S.started && screen !== 'pick') screen = 'care';
+  document.getElementById('app').classList.toggle('careFull', screen === 'care');
   if (screen === 'pick') return renderPick();
   if (race) return;
   ({ home:renderHome, train:renderTrain, stable:renderStable, hub:renderHub, care:renderCare })[screen]();
@@ -835,60 +859,133 @@ function renderStable(){
 }
 
 // ================= 화면: 돌보기 (기존 게임 대역) =================
-// 실제 게임에서는 기존 다마고치형 게임이 이 역할을 한다. 여기서는 목록을 바꿔 보는 용도.
-function careBarHtml(p){
-  if (p.stage >= 2) return '<span style="flex:1;text-align:center">다 컸어요! 원작으로 내보낼 수 있어요</span>';
+// 실제 게임에서는 기존 다마고치형 게임이 이 역할을 한다. 여기서는 목록을 바꿔 보는 용도라 규칙은 단순하게.
+const CROOM = { x0:14, x1:346, y0:278, y1:536 };   // 아이가 돌아다니는 바닥 범위
+let petSleepUntil = 0, sideOpen = false;
+function careNeeds(p){
+  // 키우는 아이만 시간이 지나면 만족도가 줄어든다(쉼터는 멈춤). 병은 다른 만족도가 낮으면 나빠진다
+  if (!p.nd) p.nd = { food:80, bath:80, pet:80, sleep:80, ill:100 };
+  const t = now(); if (!p.nt) p.nt = t;
+  const h = (t - p.nt) / 3600000; p.nt = t;
+  if (h <= 0) return p.nd;
+  for (const [k,,,,,dec] of NEEDS) if (dec) p.nd[k] = clamp(p.nd[k] - dec*h, 0, 100);
+  const avg = (p.nd.food + p.nd.bath + p.nd.pet + p.nd.sleep) / 4;
+  p.nd.ill = clamp(p.nd.ill + (avg < 30 ? -5 : 1) * h, 0, 100);
+  return p.nd;
+}
+const needColor = v => v >= 60 ? '#6fcf7f' : v >= 30 ? '#f5c04a' : '#f07a6a';
+function careGrowHtml(p){
+  if (p.stage >= 2) return '다 컸어요';
   const need = GROW_NEED[p.stage];
-  return `<span>성장</span>${Array.from({length:10},(_,i)=>`<b class="${p.gp/need*10 > i ? 'on' : ''}"></b>`).join('')}<span>${p.gp}/${need}</span>`;
+  return `성장<span class="gbar">${Array.from({length:10},(_,i)=>`<b class="${p.gp/need*10 > i ? 'on' : ''}"></b>`).join('')}</span> ${p.gp}/${need}`;
 }
 function renderCare(){
   const p = S.care.pets.find(x=>x.where==='raising');
-  const shel = S.care.pets.filter(x=>x.where==='shelter');
-  const size = p ? [34,50,68][p.stage] : 0;
+  const size = p ? [36,52,70][p.stage] : 0;
+  if (p) careNeeds(p);
+  const x = p ? (p.px ?? 160) : 0, y = p ? (p.py ?? 400) : 0;
   document.getElementById('app').innerHTML = `
-    ${header('🐣 돌보기 <span class="dim small">기존 게임 대역</span>', S.started)}
-    <div class="careDev">
-      <div class="lcd" id="lcd">
-        ${p ? `<div class="lcdTop"><span>${esc(p.name)}</span><span>${STAGES[p.stage]}</span></div>
-          <div class="lcdPet"><i style="width:${size}px;height:${size}px;background:${p.color};--w:${size}px"></i></div>
-          <div class="lcdGround"></div>
-          <div class="lcdBar" id="lcdBar">${careBarHtml(p)}</div>`
-        : `<div class="lcdEmpty"><div style="font-size:44px">🥚</div>키우는 아이가 없어요<br><small>새 알을 받거나 쉼터에서 데려오세요</small></div>`}
+    <div class="room" id="room">
+      <div class="floorLines"></div><div class="win"></div><div class="rug"></div><div class="bed"></div>
+      <div class="topBar">
+        <div class="profile">🙂</div>
+        <div class="money"><span>🪙 <span id="c_gold">${S.gold}</span></span></div>
+        <button class="burger" id="cMenu">☰</button>
       </div>
-      <div class="careBtns">
-        ${p ? `<button id="cFeed" ${p.stage>=2?'disabled':''}><span>🍖</span>먹이</button>
-          <button id="cShel"><span>🏠</span>쉼터로</button>
-          <button id="cExp" ${p.stage<2?'disabled':''}><span>🛫</span>내보내기</button>`
-        : `<button id="cEgg"><span>🥚</span>새 알</button>`}
-      </div>
-    </div>
-    <button class="primary big" data-go="${S.started ? 'home' : 'pick'}" style="width:100%;margin-top:10px">🏁 ${S.started ? '경마장으로' : '경마장에서 교육 시작하기'}</button>
-    <div class="panel" style="margin-top:10px">
-      <h2>쉼터 <span class="dim small">${shel.length}마리 · 누르면 데려와 키워요</span></h2>
-      ${shel.length ? `<div class="racerPick">${shel.map(x=>`<button data-cid="${x.cid}"><span class="sq" style="background:${x.color}"></span>${esc(x.name)}<small>${STAGES[x.stage]} · ${x.stage<2 ? `성장 ${x.gp||0}/${GROW_NEED[x.stage]}` : '다 컸음'}</small></button>`).join('')}</div>` : '<div class="dim small">비어 있어요</div>'}
-      <div class="dim small" style="margin-top:8px">키우는 중이거나 쉼터에 있는 아이는 모두 경마 마구간에서 교육할 수 있어요. 돌보기와 교육은 서로 영향을 주지 않아요.</div>
+      <button class="eduSwitch" data-go="${S.started ? 'home' : 'pick'}">🏁 교육 모드</button>
+      ${p ? `<div class="petInfo"><b>${esc(p.name)}</b> · ${STAGES[p.stage]}<br><span id="c_grow">${careGrowHtml(p)}</span></div>
+        <div class="pet" id="pet" style="left:${x}px;top:${y}px"><i style="width:${size}px;height:${size}px;background:${p.color};--w:${size}px"></i></div>`
+      : `<div class="eggSpot" id="cEgg"><div>🥚</div>눌러서 새 알 받기</div>`}
+      <div class="needs">${NEEDS.map(([k,n,e])=>`<button class="need" data-need="${k}" ${p?'':'disabled'}>
+        <div class="box"><i id="nd_${k}"></i><span>${e}</span></div>${n}</button>`).join('')}</div>
     </div>`;
-  bindGo();
-  const lcd = document.getElementById('lcd');
-  const fx = (txt) => {
-    const pet = lcd.querySelector('.lcdPet i'); if (!pet) return;
-    const r = pet.getBoundingClientRect(), L = lcd.getBoundingClientRect(), k = L.width / lcd.offsetWidth;
-    const e = document.createElement('span'); e.className = 'lcdFx'; e.textContent = txt;
-    e.style.left = ((r.left - L.left) / k + r.width / k / 2 - 10) + 'px'; e.style.top = ((r.top - L.top) / k - 24) + 'px';
-    lcd.appendChild(e); setTimeout(() => e.remove(), 1000);
-  };
-  const on = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = f; };
-  on('cFeed', () => {
-    p.gp = (p.gp||0) + 1; fx('🍖');
+  document.getElementById('app').scrollTop = 0;
+  bindGo(); careLive();
+  document.getElementById('cMenu').onclick = openSideMenu;
+  const egg = document.getElementById('cEgg');
+  if (egg) egg.onclick = careHatch;
+  const pet = document.getElementById('pet');
+  if (pet) pet.onclick = () => { careFx('💕'); pet.querySelector('i').style.animationDuration = '.2s'; setTimeout(() => { const i = pet.querySelector('i'); if (i) i.style.animationDuration = ''; }, 800); };
+  document.querySelectorAll('[data-need]').forEach(b => b.onclick = () => careAct(p, b.dataset.need));
+}
+function careFx(txt){
+  const room = document.getElementById('room'), pet = document.getElementById('pet'); if (!room || !pet) return;
+  const R = room.getBoundingClientRect(), r = pet.getBoundingClientRect(), k = R.width / room.offsetWidth;
+  const e = document.createElement('span'); e.className = 'careFx'; e.textContent = txt;
+  e.style.left = ((r.left - R.left + r.width/2) / k - 12) + 'px'; e.style.top = ((r.top - R.top) / k - 28) + 'px';
+  room.appendChild(e); setTimeout(() => e.remove(), 1000);
+}
+function careAct(p, k){
+  if (!p) return;
+  const nd = careNeeds(p), def = NEEDS.find(n=>n[0]===k);
+  if (nd[k] >= 95){ careFx({ food:'🙅', bath:'✨', pet:'😊', sleep:'👀', ill:'💪' }[k]); return; }
+  nd[k] = clamp(nd[k] + def[4], 0, 100);
+  careFx(def[2]);
+  if (k === 'sleep') petSleepUntil = Date.now() + 4000;
+  // 돌봐 주면 성장 포인트 +1 (기존 게임의 '성장 포인트 먹이기' 대신)
+  if (p.stage < 2){
+    p.gp = (p.gp||0) + 1;
     if (p.gp >= GROW_NEED[p.stage]){
       p.gp = 0; p.stage++; save(); renderCare();
-      showModal(`<h2>🎉 ${J(esc(p.name),'이','가')} ${STAGES[p.stage]}${p.stage===2?'가':'이'} 되었어요!</h2><div class="small">돌보기 단계는 경마 교육에 영향을 주지 않아요.${p.stage===2?'<br>이제 원작으로 내보낼 수 있어요.':''}</div>`);
-    } else { save(); document.getElementById('lcdBar').innerHTML = careBarHtml(p); }
+      showModal(`<h2>🎉 ${J(esc(p.name),'이','가')} ${STAGES[p.stage]}${p.stage===2?'가':'이'} 되었어요!</h2><div class="small">돌보기 단계는 경마 교육에 영향을 주지 않아요.${p.stage===2?'<br>메뉴(☰)에서 원작으로 내보낼 수 있어요.':''}</div>`);
+      return;
+    }
+  }
+  save(); careLive();
+}
+function careHatch(){
+  const n = careNew('raising', 0); n.nt = now(); syncCare(); save(); renderCare();
+  showModal(`<h2>🥚 알이 깨어났어요!</h2><div class="small"><b>${esc(n.name)}</b>${J(n.name,'을','를').slice(n.name.length)} 키우기 시작했어요. 경마 마구간에도 나타나요.</div>`);
+}
+// 1초마다: 만족도 게이지, 돌아다니기
+function careLive(){
+  if (!S || screen !== 'care' || race) return;
+  const p = S.care.pets.find(x=>x.where==='raising');
+  const g = document.getElementById('c_gold'); if (g) g.textContent = S.gold;
+  if (!p) return;
+  const nd = careNeeds(p);
+  for (const [k] of NEEDS){ const e = document.getElementById('nd_'+k); if (e){ e.style.height = nd[k] + '%'; e.style.background = needColor(nd[k]); } }
+  const gr = document.getElementById('c_grow'); if (gr) gr.innerHTML = careGrowHtml(p);
+  const pet = document.getElementById('pet'); if (!pet) return;
+  const sleeping = Date.now() < petSleepUntil;
+  pet.classList.toggle('sleep', sleeping);
+  if (sleeping && !pet.querySelector('.zz')) pet.insertAdjacentHTML('beforeend', '<span class="zz">💤</span>');
+  if (!sleeping){ const z = pet.querySelector('.zz'); if (z) z.remove(); }
+  if (!sleeping && Math.random() < 0.35){
+    const size = [36,52,70][p.stage];
+    const nx = Math.round(rnd(CROOM.x0, CROOM.x1 - size)), ny = Math.round(rnd(CROOM.y0, CROOM.y1 - size));
+    pet.classList.toggle('flip', nx < (p.px ?? 160));
+    p.px = nx; p.py = ny; pet.style.left = nx + 'px'; pet.style.top = ny + 'px';
+  }
+}
+setInterval(careLive, 1000);
+function openSideMenu(){
+  const p = S.care.pets.find(x=>x.where==='raising');
+  const shel = S.care.pets.filter(x=>x.where==='shelter');
+  const d = document.createElement('div'); d.className = 'sideMenu'; d.id = 'sideMenu';
+  d.innerHTML = `<div class="sm">
+    <h3>메뉴</h3>
+    <button class="it" data-sm="edu">🏁 교육 모드<small>경마장에서 교육·경주</small></button>
+    <button class="it" data-sm="exp" ${p && p.stage>=2 ? '' : 'disabled'}>🛫 원작으로 내보내기<small>${p ? (p.stage>=2 ? '경마에서도 빠지고 명예의 전당에 남아요' : '성체가 되면 할 수 있어요') : '키우는 아이가 없어요'}</small></button>
+    <button class="it" data-sm="shel" ${p ? '' : 'disabled'}>🏠 쉼터에 맡기기<small>${p ? `${esc(p.name)}${J(p.name,'을','를').slice(p.name.length)} 쉼터로 보내요` : '키우는 아이가 없어요'}</small></button>
+    <h3>쉼터 <span style="font-weight:normal;font-size:12px">${shel.length}마리 · 누르면 데려와 키워요</span></h3>
+    ${shel.map(x=>`<button class="it" data-cid="${x.cid}"><span class="sq" style="background:${x.color}"></span>${esc(x.name)}<small>${STAGES[x.stage]} · ${x.stage<2 ? `성장 ${x.gp||0}/${GROW_NEED[x.stage]}` : '다 컸음'}</small></button>`).join('') || '<div style="font-size:12px;color:#8a7560">비어 있어요</div>'}
+    <h3>기타</h3>
+    <button class="it" data-sm="test">⚙ 테스트 메뉴</button>
+  </div>`;
+  document.getElementById('stage').appendChild(d);
+  const close = () => d.remove();
+  d.onclick = e => { if (e.target === d) close(); };
+  d.querySelector('[data-sm="edu"]').onclick = () => { close(); go(S.started ? 'home' : 'pick'); };
+  d.querySelector('[data-sm="shel"]').onclick = () => { close(); p.where = 'shelter'; save(); renderCare(); };
+  d.querySelector('[data-sm="test"]').onclick = () => { close(); const b = document.getElementById('debugBox'); if (b) b.remove(); else showDebug(); };
+  d.querySelectorAll('[data-cid]').forEach(b => b.onclick = () => {
+    const x = S.care.pets.find(q=>q.cid === +b.dataset.cid);
+    if (p) p.where = 'shelter';
+    x.where = 'raising'; x.nt = now(); close(); save(); renderCare();
   });
-  on('cShel', () => { p.where = 'shelter'; save(); renderCare(); });
-  on('cEgg', () => { const n = careNew('raising', 0); syncCare(); save(); renderCare(); fx('✨');
-    showModal(`<h2>🥚 알이 깨어났어요!</h2><div class="small"><b>${esc(n.name)}</b>${J(n.name,'을','를').slice(n.name.length)} 키우기 시작했어요. 경마 마구간에도 나타나요.</div>`); });
-  on('cExp', () => {
+  d.querySelector('[data-sm="exp"]').onclick = () => {
+    close();
     const m = S.stable.find(x=>x.cid===p.cid);
     const root = document.getElementById('modalRoot');
     root.innerHTML = `<div id="modal"><div class="panel"><h2>🛫 ${J(esc(p.name),'을','를')} 원작으로 내보낼까요?</h2>
@@ -899,12 +996,7 @@ function renderCare(){
       const m2 = careExport(p); save(); root.innerHTML = ''; renderCare();
       showModal(`<h2>🛫 ${J(esc(p.name),'을','를')} 내보냈어요</h2><div class="small">${m2 ? `명예의 전당에 기록이 남았어요. (${m2.rec.races}전 ${m2.rec.wins}승)` : ''}</div>`);
     };
-  });
-  document.querySelectorAll('[data-cid]').forEach(b => b.onclick = () => {
-    const x = S.care.pets.find(q=>q.cid === +b.dataset.cid);
-    if (p) p.where = 'shelter';
-    x.where = 'raising'; save(); renderCare();
-  });
+  };
 }
 
 // ================= 화면: 경주 허브 =================
@@ -1247,7 +1339,7 @@ function renderGear(){
   let g = document.getElementById('gear');
   if (!g){ g = document.createElement('button'); g.id = 'gear'; g.textContent = '⚙ 테스트'; document.getElementById('stage').appendChild(g);
     g.onclick = () => { const d = document.getElementById('debugBox'); if (d) d.remove(); else showDebug(); }; }
-  g.style.display = race ? 'none' : '';
+  g.style.display = race || screen === 'care' ? 'none' : '';
 }
 function showDebug(){
   const d = document.createElement('div'); d.id = 'debugBox'; d.className = 'panel';
