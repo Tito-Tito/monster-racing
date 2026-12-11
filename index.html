@@ -177,8 +177,6 @@
   .burger { width:40px; height:40px; flex:none; border-radius:10px; background:#fff; border:none; color:#3b2a1e; font-size:20px; padding:0; box-shadow:0 2px 0 #0002; }
   .eduSwitch { position:absolute; left:10px; top:64px; z-index:3; background:#ffcc4d; color:#14161c; border:none; border-radius:16px; padding:6px 12px; font-weight:bold; font-size:13px; box-shadow:0 3px 0 #0003; }
   .burger:hover:not(:disabled), .eduSwitch:hover:not(:disabled) { filter:brightness(1.05); background-color:inherit; }
-  .petInfo { position:absolute; right:10px; top:64px; z-index:3; background:#fff9; border-radius:12px; padding:4px 10px; font-size:12px; text-align:right; }
-  .petInfo .gbar { display:inline-flex; gap:2px; vertical-align:middle; margin-left:4px; } .petInfo .gbar b { width:8px; height:8px; border:1px solid #3b2a1e; } .petInfo .gbar b.on { background:#3b2a1e; }
   .pet { position:absolute; z-index:2; transition:left 2.4s linear, top 2.4s linear; }
   .pet i { position:relative; display:block; border-radius:8px; border:3px solid #3b2a1e; animation:petHop .6s ease-in-out infinite alternate; }
   .pet.flip i { transform:scaleX(-1); }
@@ -874,11 +872,6 @@ function careNeeds(p){
   return p.nd;
 }
 const needColor = v => v >= 60 ? '#6fcf7f' : v >= 30 ? '#f5c04a' : '#f07a6a';
-function careGrowHtml(p){
-  if (p.stage >= 2) return '다 컸어요';
-  const need = GROW_NEED[p.stage];
-  return `성장<span class="gbar">${Array.from({length:10},(_,i)=>`<b class="${p.gp/need*10 > i ? 'on' : ''}"></b>`).join('')}</span> ${p.gp}/${need}`;
-}
 function renderCare(){
   const p = S.care.pets.find(x=>x.where==='raising');
   const size = p ? [36,52,70][p.stage] : 0;
@@ -893,8 +886,7 @@ function renderCare(){
         <button class="burger" id="cMenu">☰</button>
       </div>
       <button class="eduSwitch" data-go="${S.started ? 'home' : 'pick'}">🏁 교육 모드</button>
-      ${p ? `<div class="petInfo"><b>${esc(p.name)}</b> · ${STAGES[p.stage]}<br><span id="c_grow">${careGrowHtml(p)}</span></div>
-        <div class="pet" id="pet" style="left:${x}px;top:${y}px"><i style="width:${size}px;height:${size}px;background:${p.color};--w:${size}px"></i></div>`
+      ${p ? `<div class="pet" id="pet" style="left:${x}px;top:${y}px"><i style="width:${size}px;height:${size}px;background:${p.color};--w:${size}px"></i></div>`
       : `<div class="eggSpot" id="cEgg"><div>🥚</div>눌러서 새 알 받기</div>`}
       <div class="needs">${NEEDS.map(([k,n,e])=>`<button class="need" data-need="${k}" ${p?'':'disabled'}>
         <div class="box"><i id="nd_${k}"></i><span>${e}</span></div>${n}</button>`).join('')}</div>
@@ -945,7 +937,6 @@ function careLive(){
   if (!p) return;
   const nd = careNeeds(p);
   for (const [k] of NEEDS){ const e = document.getElementById('nd_'+k); if (e){ e.style.height = nd[k] + '%'; e.style.background = needColor(nd[k]); } }
-  const gr = document.getElementById('c_grow'); if (gr) gr.innerHTML = careGrowHtml(p);
   const pet = document.getElementById('pet'); if (!pet) return;
   const sleeping = Date.now() < petSleepUntil;
   pet.classList.toggle('sleep', sleeping);
@@ -960,43 +951,16 @@ function careLive(){
 }
 setInterval(careLive, 1000);
 function openSideMenu(){
-  const p = S.care.pets.find(x=>x.where==='raising');
-  const shel = S.care.pets.filter(x=>x.where==='shelter');
   const d = document.createElement('div'); d.className = 'sideMenu'; d.id = 'sideMenu';
   d.innerHTML = `<div class="sm">
     <h3>메뉴</h3>
-    <button class="it" data-sm="edu">🏁 교육 모드<small>경마장에서 교육·경주</small></button>
-    <button class="it" data-sm="exp" ${p && p.stage>=2 ? '' : 'disabled'}>🛫 원작으로 내보내기<small>${p ? (p.stage>=2 ? '경마에서도 빠지고 명예의 전당에 남아요' : '성체가 되면 할 수 있어요') : '키우는 아이가 없어요'}</small></button>
-    <button class="it" data-sm="shel" ${p ? '' : 'disabled'}>🏠 쉼터에 맡기기<small>${p ? `${esc(p.name)}${J(p.name,'을','를').slice(p.name.length)} 쉼터로 보내요` : '키우는 아이가 없어요'}</small></button>
-    <h3>쉼터 <span style="font-weight:normal;font-size:12px">${shel.length}마리 · 누르면 데려와 키워요</span></h3>
-    ${shel.map(x=>`<button class="it" data-cid="${x.cid}"><span class="sq" style="background:${x.color}"></span>${esc(x.name)}<small>${STAGES[x.stage]} · ${x.stage<2 ? `성장 ${x.gp||0}/${GROW_NEED[x.stage]}` : '다 컸음'}</small></button>`).join('') || '<div style="font-size:12px;color:#8a7560">비어 있어요</div>'}
-    <h3>기타</h3>
-    <button class="it" data-sm="test">⚙ 테스트 메뉴</button>
+    <button class="it">🏠 쉼터에 맡기기</button>
+    <button class="it" disabled>🛫 내보내기</button>
   </div>`;
   document.getElementById('stage').appendChild(d);
   const close = () => d.remove();
   d.onclick = e => { if (e.target === d) close(); };
-  d.querySelector('[data-sm="edu"]').onclick = () => { close(); go(S.started ? 'home' : 'pick'); };
-  d.querySelector('[data-sm="shel"]').onclick = () => { close(); p.where = 'shelter'; save(); renderCare(); };
-  d.querySelector('[data-sm="test"]').onclick = () => { close(); const b = document.getElementById('debugBox'); if (b) b.remove(); else showDebug(); };
-  d.querySelectorAll('[data-cid]').forEach(b => b.onclick = () => {
-    const x = S.care.pets.find(q=>q.cid === +b.dataset.cid);
-    if (p) p.where = 'shelter';
-    x.where = 'raising'; x.nt = now(); close(); save(); renderCare();
-  });
-  d.querySelector('[data-sm="exp"]').onclick = () => {
-    close();
-    const m = S.stable.find(x=>x.cid===p.cid);
-    const root = document.getElementById('modalRoot');
-    root.innerHTML = `<div id="modal"><div class="panel"><h2>🛫 ${J(esc(p.name),'을','를')} 원작으로 내보낼까요?</h2>
-      <div class="small">내보내면 경마에서도 빠지고 명예의 전당에 기록만 남아요.${m && m.status==='edu' ? '<br><b class="bad">지금 경마에서 교육 중인 아이예요.</b>' : ''}<br><span class="dim">(교육 결과에 따른 내보내기 보너스는 3단계에서 만들어요)</span></div>
-      <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button id="exNo">취소</button><button class="primary" id="exYes">내보내기</button></div></div></div>`;
-    document.getElementById('exNo').onclick = () => root.innerHTML = '';
-    document.getElementById('exYes').onclick = () => {
-      const m2 = careExport(p); save(); root.innerHTML = ''; renderCare();
-      showModal(`<h2>🛫 ${J(esc(p.name),'을','를')} 내보냈어요</h2><div class="small">${m2 ? `명예의 전당에 기록이 남았어요. (${m2.rec.races}전 ${m2.rec.wins}승)` : ''}</div>`);
-    };
-  };
+  // 쉼터에 맡기기 → (예정) 쉼터 화면. 아직 연결하지 않음
 }
 
 // ================= 화면: 경주 허브 =================
@@ -1339,7 +1303,8 @@ function renderGear(){
   let g = document.getElementById('gear');
   if (!g){ g = document.createElement('button'); g.id = 'gear'; g.textContent = '⚙ 테스트'; document.getElementById('stage').appendChild(g);
     g.onclick = () => { const d = document.getElementById('debugBox'); if (d) d.remove(); else showDebug(); }; }
-  g.style.display = race || screen === 'care' ? 'none' : '';
+  g.style.display = race ? 'none' : '';
+  g.style.bottom = screen === 'care' ? '112px' : '';   // 돌보기 방에서는 게이지 위로
 }
 function showDebug(){
   const d = document.createElement('div'); d.id = 'debugBox'; d.className = 'panel';
