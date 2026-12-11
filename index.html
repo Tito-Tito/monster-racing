@@ -615,8 +615,10 @@ function newGame(){
   syncCare(); S.racerId = S.stable[0].id; save();
 }
 function render(){
-  if (!S) newGame();
-  if (!S.started) return renderPick();
+  // 첫 접속: 돌보기(기존 게임) 화면에서 시작 → '경마장' 버튼 → 교육할 아이 고르기
+  if (!S){ newGame(); screen = 'care'; }
+  if (!S.started && screen !== 'pick') screen = 'care';
+  if (screen === 'pick') return renderPick();
   if (race) return;
   ({ home:renderHome, train:renderTrain, stable:renderStable, hub:renderHub, care:renderCare })[screen]();
   renderGear();
@@ -638,7 +640,7 @@ function renderPick(){
   const list = S.stable;
   if (candSel >= list.length) candSel = 0;
   document.getElementById('app').innerHTML = `
-    <h1>🏁 몬스터 경마 <span class="dim small">프로토타입</span></h1>
+    <h1><button class="back" data-go="care">← 돌보기</button>🏁 몬스터 경마</h1>
     <div class="panel">
       <h2>교육할 아이를 고르세요</h2>
       <div class="dim small" style="margin-bottom:8px">돌보기에서 키우는 중이거나 쉼터에 맡긴 아이들이에요. 돌보기와는 따로 교육하고, 교육으로 오른 능력치는 돌보기에 영향을 주지 않아요.</div>
@@ -653,6 +655,7 @@ function renderPick(){
       </div>
       <button class="primary big" id="startBtn" style="width:100%;margin-top:8px">이 아이로 교육 시작</button>
     </div>`;
+  bindGo();
   document.querySelectorAll('[data-cand]').forEach(el => el.onclick = () => { candSel = +el.dataset.cand; renderPick(); });
   document.getElementById('startBtn').onclick = () => {
     const m = list[candSel];
@@ -843,7 +846,7 @@ function renderCare(){
   const shel = S.care.pets.filter(x=>x.where==='shelter');
   const size = p ? [34,50,68][p.stage] : 0;
   document.getElementById('app').innerHTML = `
-    ${header('🐣 돌보기 <span class="dim small">기존 게임 대역</span>', true)}
+    ${header('🐣 돌보기 <span class="dim small">기존 게임 대역</span>', S.started)}
     <div class="careDev">
       <div class="lcd" id="lcd">
         ${p ? `<div class="lcdTop"><span>${esc(p.name)}</span><span>${STAGES[p.stage]}</span></div>
@@ -859,6 +862,7 @@ function renderCare(){
         : `<button id="cEgg"><span>🥚</span>새 알</button>`}
       </div>
     </div>
+    <button class="primary big" data-go="${S.started ? 'home' : 'pick'}" style="width:100%;margin-top:10px">🏁 ${S.started ? '경마장으로' : '경마장에서 교육 시작하기'}</button>
     <div class="panel" style="margin-top:10px">
       <h2>쉼터 <span class="dim small">${shel.length}마리 · 누르면 데려와 키워요</span></h2>
       ${shel.length ? `<div class="racerPick">${shel.map(x=>`<button data-cid="${x.cid}"><span class="sq" style="background:${x.color}"></span>${esc(x.name)}<small>${STAGES[x.stage]} · ${x.stage<2 ? `성장 ${x.gp||0}/${GROW_NEED[x.stage]}` : '다 컸음'}</small></button>`).join('')}</div>` : '<div class="dim small">비어 있어요</div>'}
