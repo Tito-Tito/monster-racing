@@ -159,6 +159,32 @@
   .tag.t_edu { background:#c9952a; color:#14161c; font-weight:bold; }
   .tag.t_grad { background:#3d5a8a; color:#fff; }
   .tag.t_care { background:#2d4a3a; color:#bfe8cf; }
+  /* 돌보기(기존 게임 대역): 휴대용 액정 장난감 느낌 */
+  .careLink { display:block; width:100%; margin-top:8px; padding:10px; border-radius:12px; background:#3a2a36; border:1px solid #6b4a63; color:#f4c6dc; font-weight:bold; }
+  .careLink span { font-weight:normal; font-size:11px; color:#c99ab3; margin-left:4px; }
+  .careDev { background:linear-gradient(#f6bfd0,#e78fac); border-radius:30px; padding:16px 14px 18px; box-shadow:inset 0 -6px 0 #0002, inset 0 4px 0 #fff5; }
+  .lcd { position:relative; height:230px; border-radius:14px; border:6px solid #5b5f4a; overflow:hidden; color:#2e3422; font-family:monospace;
+    background-color:#b9c98f; background-image:repeating-linear-gradient(0deg,#0000 0 3px,#00000012 3px 4px), repeating-linear-gradient(90deg,#0000 0 3px,#00000012 3px 4px); }
+  .lcdTop { display:flex; justify-content:space-between; padding:6px 10px; font-size:13px; font-weight:bold; }
+  .lcdPet { position:absolute; bottom:30px; left:50%; animation:petWalk 7s steps(14) infinite; }
+  .lcdPet i { position:relative; display:block; border-radius:6px; border:3px solid #2e3422; animation:petHop .6s steps(2) infinite; }
+  .lcdPet i::after { content:''; position:absolute; top:28%; left:22%; width:4px; height:4px; background:#2e3422; box-shadow:calc(var(--w) * .38) 0 #2e3422; }
+  @keyframes petWalk { 0% { transform:translateX(-100px); } 50% { transform:translateX(40px) scaleX(1); } 50.1% { transform:translateX(40px) scaleX(-1); } 100% { transform:translateX(-100px) scaleX(-1); } }
+  @keyframes petHop { 50% { transform:translateY(-4px); } }
+  .lcdGround { position:absolute; left:0; right:0; bottom:26px; border-top:3px dotted #2e3422; }
+  .lcdBar { position:absolute; bottom:5px; left:10px; right:10px; display:flex; gap:2px; align-items:center; font-size:11px; font-weight:bold; }
+  .lcdBar span { margin:0 4px; } .lcdBar b { flex:1; height:9px; border:1px solid #2e3422; } .lcdBar b.on { background:#2e3422; }
+  .lcdEmpty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; font-weight:bold; }
+  .lcdEmpty small { font-weight:normal; }
+  .lcdFx { position:absolute; font-size:20px; animation:fxUp 1s forwards; pointer-events:none; }
+  @keyframes fxUp { to { transform:translateY(-30px); opacity:0; } }
+  .careBtns { display:flex; justify-content:space-around; margin-top:14px; }
+  .careBtns button { width:78px; height:78px; border-radius:50%; background:#fff7; border:3px solid #0002; color:#4a2236; font-size:13px; font-weight:bold; padding:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; box-shadow:0 4px 0 #0002; }
+  .careBtns button:active { transform:translateY(3px); box-shadow:0 1px 0 #0002; }
+  .careBtns button:disabled { opacity:.45; }
+  .careBtns button:hover:not(:disabled) { background:#fffa; } .careLink:hover:not(:disabled) { background:#4a3446; }
+  .careBtns button span { font-size:26px; line-height:1.1; }
   .monRow { margin-top:8px; padding:10px 12px; }
 </style>
 </head>
@@ -233,6 +259,7 @@ const MON_STATUS = { edu:'교육 중', wait:'대기', grad:'졸업' };
 // 기존 돌보기 게임 쪽 정보 (프로토타입에서는 가짜 목록으로 대신함)
 const STAGES = ['유아','청소년','성체'];
 const CARE_WHERE = { raising:'키우는 중', shelter:'쉼터' };
+const GROW_NEED = [10, 20];                // 돌보기 대역: 다음 단계까지 필요한 성장 포인트(먹이 1번 = 1)
 // 거리 적성: 0 ✕ · 1 △ · 2 ○ · 3 ◎ → 최고 속도 배율
 const APT_MARK = ['✕','△','○','◎'];
 const APT_MUL = [0.97, 0.985, 0.995, 1.00];
@@ -327,7 +354,7 @@ const monById = id => S.stable.find(m=>m.id===id);
 // 기존 게임에서 '키우는 중'이거나 '쉼터'에 있는 아이는 모두 마구간에 나타나 교육할 수 있다.
 // 돌보기와 교육은 시간·능력치가 따로 간다. 실제로 붙일 때는 이 부분만 기존 게임의 목록으로 바꾼다.
 function careNew(where, stage){
-  const p = { cid:S.care.nextCid++, name:genName(), color:genColor(), stage:stage || 0, where };
+  const p = { cid:S.care.nextCid++, name:genName(), color:genColor(), stage:stage || 0, gp:0, where };
   S.care.pets.push(p); return p;
 }
 function careOf(m){ return S.care.pets.find(p=>p.cid===m.cid); }
@@ -591,7 +618,7 @@ function render(){
   if (!S) newGame();
   if (!S.started) return renderPick();
   if (race) return;
-  ({ home:renderHome, train:renderTrain, stable:renderStable, hub:renderHub })[screen]();
+  ({ home:renderHome, train:renderTrain, stable:renderStable, hub:renderHub, care:renderCare })[screen]();
   renderGear();
   drawEvent(true);
   const m = eduMon();
@@ -663,6 +690,7 @@ function renderHome(){
       <button class="huge" data-go="stable">🏠 마구간</button>
       <button class="huge primary" data-go="hub">🏁 경주</button>
     </div>
+    <button class="careLink" data-go="care">🐣 돌보기 <span>기존 게임 대역</span></button>
     <div class="dim small" style="text-align:center;margin-top:10px" id="h_sub"></div>`;
   if (!m){
     document.getElementById('app').innerHTML = `${top}
@@ -800,6 +828,78 @@ function renderStable(){
       <div style="margin-top:12px;text-align:right;display:flex;gap:8px;justify-content:flex-end"><button id="shNo">취소</button><button class="primary" id="shYes">돌리기</button></div></div></div>`;
     document.getElementById('shNo').onclick = () => root.innerHTML = '';
     document.getElementById('shYes').onclick = () => { tickIdle(); m.status = 'wait'; m.policy = null; m.sched = null; m.auto = null; m.buff = 0; root.innerHTML = ''; save(); renderStable(); };
+  });
+}
+
+// ================= 화면: 돌보기 (기존 게임 대역) =================
+// 실제 게임에서는 기존 다마고치형 게임이 이 역할을 한다. 여기서는 목록을 바꿔 보는 용도.
+function careBarHtml(p){
+  if (p.stage >= 2) return '<span style="flex:1;text-align:center">다 컸어요! 원작으로 내보낼 수 있어요</span>';
+  const need = GROW_NEED[p.stage];
+  return `<span>성장</span>${Array.from({length:10},(_,i)=>`<b class="${p.gp/need*10 > i ? 'on' : ''}"></b>`).join('')}<span>${p.gp}/${need}</span>`;
+}
+function renderCare(){
+  const p = S.care.pets.find(x=>x.where==='raising');
+  const shel = S.care.pets.filter(x=>x.where==='shelter');
+  const size = p ? [34,50,68][p.stage] : 0;
+  document.getElementById('app').innerHTML = `
+    ${header('🐣 돌보기 <span class="dim small">기존 게임 대역</span>', true)}
+    <div class="careDev">
+      <div class="lcd" id="lcd">
+        ${p ? `<div class="lcdTop"><span>${esc(p.name)}</span><span>${STAGES[p.stage]}</span></div>
+          <div class="lcdPet"><i style="width:${size}px;height:${size}px;background:${p.color};--w:${size}px"></i></div>
+          <div class="lcdGround"></div>
+          <div class="lcdBar" id="lcdBar">${careBarHtml(p)}</div>`
+        : `<div class="lcdEmpty"><div style="font-size:44px">🥚</div>키우는 아이가 없어요<br><small>새 알을 받거나 쉼터에서 데려오세요</small></div>`}
+      </div>
+      <div class="careBtns">
+        ${p ? `<button id="cFeed" ${p.stage>=2?'disabled':''}><span>🍖</span>먹이</button>
+          <button id="cShel"><span>🏠</span>쉼터로</button>
+          <button id="cExp" ${p.stage<2?'disabled':''}><span>🛫</span>내보내기</button>`
+        : `<button id="cEgg"><span>🥚</span>새 알</button>`}
+      </div>
+    </div>
+    <div class="panel" style="margin-top:10px">
+      <h2>쉼터 <span class="dim small">${shel.length}마리 · 누르면 데려와 키워요</span></h2>
+      ${shel.length ? `<div class="racerPick">${shel.map(x=>`<button data-cid="${x.cid}"><span class="sq" style="background:${x.color}"></span>${esc(x.name)}<small>${STAGES[x.stage]} · ${x.stage<2 ? `성장 ${x.gp||0}/${GROW_NEED[x.stage]}` : '다 컸음'}</small></button>`).join('')}</div>` : '<div class="dim small">비어 있어요</div>'}
+      <div class="dim small" style="margin-top:8px">키우는 중이거나 쉼터에 있는 아이는 모두 경마 마구간에서 교육할 수 있어요. 돌보기와 교육은 서로 영향을 주지 않아요.</div>
+    </div>`;
+  bindGo();
+  const lcd = document.getElementById('lcd');
+  const fx = (txt) => {
+    const pet = lcd.querySelector('.lcdPet i'); if (!pet) return;
+    const r = pet.getBoundingClientRect(), L = lcd.getBoundingClientRect(), k = L.width / lcd.offsetWidth;
+    const e = document.createElement('span'); e.className = 'lcdFx'; e.textContent = txt;
+    e.style.left = ((r.left - L.left) / k + r.width / k / 2 - 10) + 'px'; e.style.top = ((r.top - L.top) / k - 24) + 'px';
+    lcd.appendChild(e); setTimeout(() => e.remove(), 1000);
+  };
+  const on = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = f; };
+  on('cFeed', () => {
+    p.gp = (p.gp||0) + 1; fx('🍖');
+    if (p.gp >= GROW_NEED[p.stage]){
+      p.gp = 0; p.stage++; save(); renderCare();
+      showModal(`<h2>🎉 ${J(esc(p.name),'이','가')} ${STAGES[p.stage]}${p.stage===2?'가':'이'} 되었어요!</h2><div class="small">돌보기 단계는 경마 교육에 영향을 주지 않아요.${p.stage===2?'<br>이제 원작으로 내보낼 수 있어요.':''}</div>`);
+    } else { save(); document.getElementById('lcdBar').innerHTML = careBarHtml(p); }
+  });
+  on('cShel', () => { p.where = 'shelter'; save(); renderCare(); });
+  on('cEgg', () => { const n = careNew('raising', 0); syncCare(); save(); renderCare(); fx('✨');
+    showModal(`<h2>🥚 알이 깨어났어요!</h2><div class="small"><b>${esc(n.name)}</b>${J(n.name,'을','를').slice(n.name.length)} 키우기 시작했어요. 경마 마구간에도 나타나요.</div>`); });
+  on('cExp', () => {
+    const m = S.stable.find(x=>x.cid===p.cid);
+    const root = document.getElementById('modalRoot');
+    root.innerHTML = `<div id="modal"><div class="panel"><h2>🛫 ${J(esc(p.name),'을','를')} 원작으로 내보낼까요?</h2>
+      <div class="small">내보내면 경마에서도 빠지고 명예의 전당에 기록만 남아요.${m && m.status==='edu' ? '<br><b class="bad">지금 경마에서 교육 중인 아이예요.</b>' : ''}<br><span class="dim">(교육 결과에 따른 내보내기 보너스는 3단계에서 만들어요)</span></div>
+      <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button id="exNo">취소</button><button class="primary" id="exYes">내보내기</button></div></div></div>`;
+    document.getElementById('exNo').onclick = () => root.innerHTML = '';
+    document.getElementById('exYes').onclick = () => {
+      const m2 = careExport(p); save(); root.innerHTML = ''; renderCare();
+      showModal(`<h2>🛫 ${J(esc(p.name),'을','를')} 내보냈어요</h2><div class="small">${m2 ? `명예의 전당에 기록이 남았어요. (${m2.rec.races}전 ${m2.rec.wins}승)` : ''}</div>`);
+    };
+  });
+  document.querySelectorAll('[data-cid]').forEach(b => b.onclick = () => {
+    const x = S.care.pets.find(q=>q.cid === +b.dataset.cid);
+    if (p) p.where = 'shelter';
+    x.where = 'raising'; save(); renderCare();
   });
 }
 
@@ -1150,8 +1250,6 @@ function showDebug(){
   d.innerHTML = `<div class="btns" style="flex-direction:column">
     <button data-skip="10">+10분</button><button data-skip="60">+1시간</button><button data-skip="360">+6시간</button><button data-skip="1440">+24시간</button>
     <button id="evNow">이벤트 지금</button>
-    <div class="dim small" style="margin-top:4px">돌보기 대역</div>
-    <button id="careAdd">쉼터에 아이 +1</button><button id="careGrow">키우는 아이 성장</button><button id="careExp">키우는 아이 내보내기</button>
     <button id="forceLeague">리그 지금 열기</button><button id="resetBtn">초기화</button></div>`;
   document.getElementById('stage').appendChild(d);
   d.querySelectorAll('[data-skip]').forEach(b => b.onclick = () => {
@@ -1159,16 +1257,6 @@ function showDebug(){
     const r = tickIdle(); save(); render(); showAwayReport(r);
   });
   d.querySelector('#evNow').onclick = () => { EV.next = 0; EV.cur = null; EV.msg = null; drawEvent(); };
-  d.querySelector('#careAdd').onclick = () => { const p = careNew('shelter', Math.floor(rnd(0,3))); syncCare(); save(); render(); showModal(`<h2>쉼터에 ${esc(p.name)}${J(p.name,'이','가').slice(p.name.length)} 들어왔어요</h2><div class="small">마구간에서 교육할 수 있어요.</div>`); };
-  d.querySelector('#careGrow').onclick = () => { const p = S.care.pets.find(x=>x.where==='raising'); if (!p) return; p.stage = Math.min(2, p.stage+1); save(); render(); showModal(`<h2>${esc(p.name)} → ${STAGES[p.stage]}</h2><div class="small">돌보기 단계는 교육에 영향을 주지 않아요.</div>`); };
-  d.querySelector('#careExp').onclick = () => {
-    const p = S.care.pets.find(x=>x.where==='raising'); if (!p) return;
-    const m = careExport(p);
-    const n = careNew('raising', 0); syncCare(); save(); render();
-    showModal(`<h2>🛫 ${esc(p.name)}${J(p.name,'을','를').slice(p.name.length)} 원작으로 내보냈어요</h2>
-      <div class="small">${m ? `경마에서도 빠지고 명예의 전당에 기록이 남아요. (${m.rec.races}전 ${m.rec.wins}승)` : ''}<br>(내보내기 보너스는 3단계에서 만들어요)</div>
-      <div class="small" style="margin-top:6px">돌보기에서 새 아이 <b>${esc(n.name)}</b>${J(n.name,'을','를').slice(n.name.length)} 키우기 시작했어요.</div>`);
-  };
   d.querySelector('#forceLeague').onclick = () => { const li = leagueInfo(); S.forceLeague = li.id; delete S.leagueDone[li.id]; save(); render(); };
   d.querySelector('#resetBtn').onclick = () => { if (confirm('저장 데이터를 지우고 처음부터 시작할까요?')) { try { localStorage.removeItem(SAVE_KEY); } catch(e){} S=null; candSel=0; draft=null; d.remove(); render(); } };
 }
