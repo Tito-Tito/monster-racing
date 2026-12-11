@@ -158,6 +158,7 @@
   .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:8px; background:#2c3240; color:var(--dim); vertical-align:1px; }
   .tag.t_edu { background:#c9952a; color:#14161c; font-weight:bold; }
   .tag.t_grad { background:#3d5a8a; color:#fff; }
+  .tag.t_care { background:#2d4a3a; color:#bfe8cf; }
   .monRow { margin-top:8px; padding:10px 12px; }
 </style>
 </head>
@@ -228,8 +229,10 @@ const POLICIES = {
 const AUTO_NAP_FAT = 60;                   // 방침대로 움직일 때 피로가 이 이상이면 낮잠
 // 화면을 보고 있을 때만 뜨는 말풍선 이벤트
 const EV_GAP = [180, 300], EV_LIFE = 20;   // 초
-const STABLE_MAX = 4;
-const MON_STATUS = { edu:'교육 중', shelter:'쉼터', grad:'졸업' };
+const MON_STATUS = { edu:'교육 중', wait:'대기', grad:'졸업' };
+// 기존 돌보기 게임 쪽 정보 (프로토타입에서는 가짜 목록으로 대신함)
+const STAGES = ['유아','청소년','성체'];
+const CARE_WHERE = { raising:'키우는 중', shelter:'쉼터' };
 // 거리 적성: 0 ✕ · 1 △ · 2 ○ · 3 ◎ → 최고 속도 배율
 const APT_MARK = ['✕','△','○','◎'];
 const APT_MUL = [0.97, 0.985, 0.995, 1.00];
@@ -281,7 +284,7 @@ function genApt(center){
 function bestStyle(m){ const k = STATS.reduce((a,b)=>m[b[0]]>m[a[0]]?b:a)[0]; return { spd:'front', sta:'lead', pow:'mid', gut:'back', wis:'mid' }[k]; }
 function newMon(src, status){
   const m = { id:S.nextId++, name:src.name, color:src.color, ...statsOf(src), style:src.style || bestStyle(src),
-    apt:src.apt || genApt(), pers:src.pers || pick(Object.keys(PERS)), status, cond:2, fatigue:0, napProg:0, condProg:0, goldAcc:0,
+    cid:src.cid ?? null, apt:src.apt || genApt(), pers:src.pers || pick(Object.keys(PERS)), status, cond:2, fatigue:0, napProg:0, condProg:0, goldAcc:0,
     base:statsOf(src), edu:zeroStats(), policy:null, sched:null, auto:null, buff:0,
     rec:{ races:0, wins:0, top3:0 } };
   S.stable.push(m);
@@ -298,15 +301,53 @@ function migrate(){
     const m = newMon({ ...o, apt:genApt(ratio > 1.15 ? 3 : ratio > 0.95 ? 2 : ratio > 0.8 ? 1 : 0) }, 'edu');
     m.cond = S.cond ?? 2; m.fatigue = S.fatigue ?? 0;
     m.rec = { races:S.rec?.races||0, wins:S.rec?.wins||0, top3:S.rec?.top3||0 };
-    S.eduId = m.id; S.racerId = m.id; S.eggs = 1;
+    S.eduId = m.id; S.racerId = m.id;
     delete S.monster; delete S.cond; delete S.fatigue; delete S.focus; delete S.restProg;
   }
   if (!S.stable) return;
   for (const m of S.stable) if (!m.pers) m.pers = pick(Object.keys(PERS));
-  if (S.eggs == null) S.eggs = 0;
+  if (!S.care){
+    // v2(경마 쪽 알 부화) → v3(돌보기 게임의 아이들을 데려옴). 지금 있는 아이들은 돌보기 쪽에도 있는 것으로 침
+    S.care = { pets:[], nextCid:1 }; S.hall = S.hall || [];
+    for (const m of S.stable){
+      if (m.status === 'shelter') m.status = 'wait';
+      const p = { cid:S.care.nextCid++, name:m.name, color:m.color, stage:1, where:'shelter' };
+      S.care.pets.push(p); m.cid = p.cid;
+    }
+    const r = eduMon() || S.stable[0];
+    if (r) careOf(r).where = 'raising'; else careNew('raising', 0);
+    delete S.eggs; S.started = true; S.v = 3;
+  }
+  syncCare();
   if (!S.stable.some(m=>m.id===S.racerId)) S.racerId = S.stable[0]?.id;
 }
 const monById = id => S.stable.find(m=>m.id===id);
+
+// ================= 돌보기(기존 게임) 대역 =================
+// 기존 게임에서 '키우는 중'이거나 '쉼터'에 있는 아이는 모두 마구간에 나타나 교육할 수 있다.
+// 돌보기와 교육은 시간·능력치가 따로 간다. 실제로 붙일 때는 이 부분만 기존 게임의 목록으로 바꾼다.
+function careNew(where, stage){
+  const p = { cid:S.care.nextCid++, name:genName(), color:genColor(), stage:stage || 0, where };
+  S.care.pets.push(p); return p;
+}
+function careOf(m){ return S.care.pets.find(p=>p.cid===m.cid); }
+function syncCare(){
+  // 처음 보는 아이는 경마 능력치를 새로 뽑아 마구간에 들임
+  for (const p of S.care.pets) if (!S.stable.some(m=>m.cid===p.cid))
+    newMon({ name:p.name, color:p.color, ...genStats(300, pick(STATS)[0]), cid:p.cid }, 'wait');
+}
+// 기존 게임에서 원작으로 내보내면 경마에서도 빠지고 명예의 전당에 기록만 남는다
+function careExport(p){
+  tickIdle();
+  S.care.pets = S.care.pets.filter(x=>x!==p);
+  const m = S.stable.find(x=>x.cid===p.cid);
+  if (m){
+    S.hall.unshift({ name:m.name, color:m.color, stage:p.stage, sum:sumStats(m), rec:{ ...m.rec }, at:now() });
+    S.stable = S.stable.filter(x=>x!==m);
+    if (S.racerId === m.id) S.racerId = (eduMon() || S.stable[0])?.id;
+  }
+  return m;
+}
 function eduMon(){ return S.stable.find(m=>m.status==='edu') || null; }
 function racer(){ return monById(S.racerId) || S.stable[0]; }
 
@@ -375,7 +416,7 @@ function stepEdu(m, t, min, rep){
     while (m.napProg >= NAP_COND_MIN){ m.napProg -= NAP_COND_MIN; m.cond = Math.min(4, m.cond+1); }
   }
 }
-// 교육하지 않는 몬스터(쉼터·졸업): 피로가 천천히 풀리고, 컨디션이 나쁘면 보통까지 돌아옴
+// 교육하지 않는 몬스터(대기·졸업): 피로가 천천히 풀리고, 컨디션이 나쁘면 보통까지 돌아옴
 function stepRest(m, min){
   m.fatigue = Math.max(0, m.fatigue - REST_FAT_H * min / 60);
   if (m.cond < 2){ m.condProg += min; if (m.condProg >= SLOT_MIN){ m.condProg = 0; m.cond++; } } else m.condProg = 0;
@@ -538,8 +579,17 @@ function marginText(dt){
 // ================= 화면 공통 =================
 let screen = 'home', race = null, cands = null, candSel = 0;
 function go(s){ screen = s; render(); document.getElementById('app').scrollTop = 0; }
+function newGame(){
+  S = { v:3, stable:[], nextId:1, care:{ pets:[], nextCid:1 }, hall:[], started:false, cls:0, pts:0, gold:50, facility:1,
+        tickets:TICKET_MAX, ticketProg:0, last:Date.now(), clockOffset:0,
+        rec:{ races:0, wins:0, top3:0, trophies:0 }, leagueDone:{}, log:[] };
+  careNew('raising', 0);
+  for (let i=0;i<3;i++) careNew('shelter', Math.floor(rnd(0,3)));
+  syncCare(); S.racerId = S.stable[0].id; save();
+}
 function render(){
-  if (!S || !S.stable || !S.stable.length) return renderCreate();
+  if (!S) newGame();
+  if (!S.started) return renderPick();
   if (race) return;
   ({ home:renderHome, train:renderTrain, stable:renderStable, hub:renderHub })[screen]();
   renderGear();
@@ -555,52 +605,40 @@ const aptHtml = m => DIST_NAMES.map((d,i)=>`<span class="apt a${m.apt[i]}">${d[0
 const sumStats = m => Math.round(STATS.reduce((a,[k])=>a+m[k],0));
 function actLabel(key){ const a = ACTS[key]; return `${a.e} ${a.n}`; }
 
-// ================= 화면: 몬스터 만들기 =================
-function renderCreate(){
-  if (!cands){
-    const styles = { spd:'front', sta:'lead', pow:'mid', gut:'back', wis:'mid' };
-    const focuses = STATS.map(s=>s[0]).sort(()=>Math.random()-.5).slice(0,3);
-    cands = focuses.map(f => ({ name:genName(), color:genColor(), ...genStats(300, f), style:styles[f], apt:genApt() }));
-  }
+// ================= 화면: 처음 교육할 아이 고르기 =================
+function careTag(m){ const p = careOf(m); return p ? `<span class="tag t_care">${CARE_WHERE[p.where]} · ${STAGES[p.stage]}</span>` : ''; }
+function renderPick(){
+  const list = S.stable;
+  if (candSel >= list.length) candSel = 0;
   document.getElementById('app').innerHTML = `
     <h1>🏁 몬스터 경마 <span class="dim small">프로토타입</span></h1>
     <div class="panel">
-      <h2>함께할 몬스터를 고르세요</h2>
-      <div class="cands">${cands.map((c,i)=>`
+      <h2>교육할 아이를 고르세요</h2>
+      <div class="dim small" style="margin-bottom:8px">돌보기에서 키우는 중이거나 쉼터에 맡긴 아이들이에요. 돌보기와는 따로 교육하고, 교육으로 오른 능력치는 돌보기에 영향을 주지 않아요.</div>
+      <div class="cands">${list.map((c,i)=>`
         <div class="panel cand ${i===candSel?'sel':''}" data-cand="${i}">
           <div style="display:flex;gap:12px;align-items:center">
             <div class="mon" style="background:${c.color}"></div>
-            <div><b>${esc(c.name)}</b><br><span class="dim">추천 작전: ${STYLES[c.style]}</span> · ${aptHtml(c)}</div>
+            <div><b>${esc(c.name)}</b> <span class="tag">${PERS[c.pers]}</span> ${careTag(c)}<br><span class="dim">추천 작전: ${STYLES[c.style]}</span> · ${aptHtml(c)}</div>
           </div>
-          ${STATS.map(([k,l,col])=>`<div class="stat"><span>${l}</span><div class="bar"><i style="width:${c[k]/1.5}%;background:${col}"></i></div><span>${c[k]}</span></div>`).join('')}
+          ${STATS.map(([k,l,col])=>`<div class="stat"><span>${l}</span><div class="bar"><i style="width:${c[k]/1.5}%;background:${col}"></i></div><span>${fmt(c[k])}</span></div>`).join('')}
         </div>`).join('')}
       </div>
-      <div style="margin-top:10px;display:flex;gap:6px;align-items:center">
-        이름 <input type="text" id="nameIn" maxlength="10" value="${esc(cands[candSel].name)}" style="flex:1;min-width:0">
-        <button id="reroll">다시 뽑기</button>
-      </div>
-      <button class="primary big" id="startBtn" style="width:100%;margin-top:8px">이 몬스터로 시작</button>
+      <button class="primary big" id="startBtn" style="width:100%;margin-top:8px">이 아이로 교육 시작</button>
     </div>`;
-  document.querySelectorAll('[data-cand]').forEach(el => el.onclick = () => { candSel = +el.dataset.cand; renderCreate(); });
-  document.getElementById('reroll').onclick = () => { cands = null; candSel = 0; renderCreate(); };
+  document.querySelectorAll('[data-cand]').forEach(el => el.onclick = () => { candSel = +el.dataset.cand; renderPick(); });
   document.getElementById('startBtn').onclick = () => {
-    const c = cands[candSel];
-    const name = document.getElementById('nameIn').value.trim() || c.name;
-    S = { v:2, stable:[], nextId:1, eggs:1, cls:0, pts:0, gold:50, facility:1,
-          tickets:TICKET_MAX, ticketProg:0, last:Date.now(), clockOffset:0,
-          rec:{ races:0, wins:0, top3:0, trophies:0 }, leagueDone:{}, log:[] };
-    const m = newMon({ ...c, name }, 'edu');
-    S.racerId = m.id;
-    save(); screen = 'home'; render();
+    const m = list[candSel];
+    openPolicy(m, () => { S.started = true; S.racerId = m.id; save(); screen = 'home'; render(); });
   };
 }
 
-// ================= 교육방침 고르기 / 알 부화 =================
+// ================= 교육방침 고르기 =================
 function openPolicy(m, onDone){
   const root = document.getElementById('modalRoot');
   root.innerHTML = `<div id="modal"><div class="panel">
     <h2>${esc(m.name)}의 교육방침</h2>
-    <div class="small" style="margin-bottom:8px">오늘 일정이 없을 때 이 방침대로 스스로 움직여요(효율 ${AUTO_EFF*100}%). 일정 중에도 성향이 조금 붙어요.<br><span class="dim">졸업하거나 쉼터로 보낼 때까지 바꿀 수 없어요.</span></div>
+    <div class="small" style="margin-bottom:8px">오늘 일정이 없을 때 이 방침대로 스스로 움직여요(효율 ${AUTO_EFF*100}%). 일정 중에도 성향이 조금 붙어요.<br><span class="dim">졸업하거나 대기로 돌릴 때까지 바꿀 수 없어요.</span></div>
     <div class="polGrid">${Object.entries(POLICIES).map(([k,p])=>`<button data-pol="${k}">${p.n}<small>${p.d}</small></button>`).join('')}</div>
     ${m.policy ? '' : ''}<div style="margin-top:10px;text-align:right"><button id="polCancel">취소</button></div>
   </div></div>`;
@@ -616,29 +654,6 @@ function openPolicy(m, onDone){
   if (m.status === 'edu' && !m.policy) cancel.style.display = 'none';
   cancel.onclick = () => root.innerHTML = '';
 }
-function hatchEgg(){
-  if (S.eggs < 1 || S.stable.length >= STABLE_MAX) return;
-  tickIdle();
-  S.eggs--;
-  const f = pick(STATS)[0];
-  const m = newMon({ name:genName(), color:genColor(), ...genStats(300, f) }, 'shelter');
-  save();
-  const root = document.getElementById('modalRoot');
-  root.innerHTML = `<div id="modal"><div class="panel" style="text-align:center">
-    <h2>🥚 알이 깨어났어요!</h2>
-    <div class="homeMon" style="background:${m.color};width:110px;height:110px"></div>
-    <div style="font-size:20px;font-weight:bold">${esc(m.name)}</div>
-    <div class="small" style="margin:4px 0 8px">성격 <b>${PERS[m.pers]}</b> · 추천 작전 ${STYLES[m.style]} · ${aptHtml(m)}</div>
-    <div style="text-align:left">${STATS.map(([k,l,col])=>`<div class="stat"><span>${l}</span><div class="bar"><i style="width:${m[k]/1.5}%;background:${col}"></i></div><span>${fmt(m[k])}</span></div>`).join('')}</div>
-    <div class="dim small" style="margin-top:6px">쉼터에서 기다려요.</div>
-    <div style="margin-top:12px;display:flex;gap:8px;justify-content:center">
-      ${eduMon() ? '' : `<button class="primary" id="hatchEdu">바로 교육 시작</button>`}<button id="hatchOk">확인</button></div>
-  </div></div>`;
-  document.getElementById('hatchOk').onclick = () => { root.innerHTML = ''; render(); };
-  const he = document.getElementById('hatchEdu');
-  if (he) he.onclick = () => openPolicy(m);
-}
-
 // ================= 화면: 홈 =================
 function renderHome(){
   const m = eduMon(), c = CLASSES[S.cls];
@@ -653,7 +668,7 @@ function renderHome(){
     document.getElementById('app').innerHTML = `${top}
       <div class="panel" style="text-align:center;padding:30px 14px">
         <div style="font-size:18px;margin-bottom:8px">지금 키우는 아이가 없어요</div>
-        <div class="dim small">마구간에서 쉼터의 아이를 골라 교육을 시작하세요.${S.eggs ? `<br>🥚 알이 ${S.eggs}개 있어요!` : ''}</div>
+        <div class="dim small">마구간에서 교육할 아이를 골라 주세요.</div>
       </div>${btns}`;
     bindGo(); updateLive(); return;
   }
@@ -725,7 +740,7 @@ function renderTrain(){
       <div class="panel" style="margin-top:8px">
         <h2>교육방침: ${POLICIES[m.policy]?.n || '-'}</h2>
         <div class="small">${POLICIES[m.policy]?.d || ''}</div>
-        <div class="dim small" style="margin-top:4px">일정이 없을 때 이 방침대로 움직여요(효율 ${AUTO_EFF*100}%). 바꾸려면 마구간에서 쉼터로 보냈다가 다시 데려오세요.</div>
+        <div class="dim small" style="margin-top:4px">일정이 없을 때 이 방침대로 움직여요(효율 ${AUTO_EFF*100}%). 바꾸려면 마구간에서 대기로 돌렸다가 다시 교육을 시작하세요.</div>
       </div>
       <div class="panel" style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <button id="facBtn" ${S.gold<facilityCost()?'disabled':''}>훈련장 Lv.${S.facility} → ${S.facility+1} (${facilityCost()}G)</button>
@@ -746,41 +761,45 @@ function facilityCost(){ return Math.round(80 * Math.pow(S.facility, 1.6)); }
 // ================= 화면: 마구간 =================
 function renderStable(){
   const e = eduMon();
-  const order = [...S.stable].sort((a,b)=>({edu:0,shelter:1,grad:2}[a.status] - {edu:0,shelter:1,grad:2}[b.status]) || a.id-b.id);
+  const rank = { edu:0, wait:1, grad:2 };
+  const order = [...S.stable].sort((a,b)=>rank[a.status] - rank[b.status] || a.id-b.id);
   document.getElementById('app').innerHTML = `
     ${header('🏠 마구간', true)}
-    <div class="panel" style="display:flex;align-items:center;gap:8px">
-      <div style="flex:1">마구간 <b>${S.stable.length}</b>/${STABLE_MAX} · 🥚 알 <b>${S.eggs}</b>개</div>
-      <button class="primary" id="hatchBtn" ${S.eggs<1||S.stable.length>=STABLE_MAX?'disabled':''}>알 부화</button>
+    <div class="panel small">
+      마구간 <b>${S.stable.length}</b>마리 <span class="dim">· 돌보기에서 키우는 중이거나 쉼터에 맡긴 아이가 모두 여기 모여요.</span>
+      <div class="dim" style="margin-top:4px">한 번에 한 마리만 교육해요. 교육 중인 아이는 대기로 돌리지 않는 한 졸업까지 키워요. 돌보기에서 원작으로 내보내면 마구간에서도 빠져요.</div>
     </div>
-    ${S.eggs>0 && S.stable.length>=STABLE_MAX ? '<div class="dim small" style="margin:4px 2px">마구간이 가득 차서 부화할 수 없어요.</div>' : ''}
-    <div class="dim small" style="margin:6px 2px">한 번에 한 마리만 교육할 수 있어요. 교육 중인 아이는 쉼터로 보내지 않는 한 졸업까지 키워요.</div>
     ${order.map(m=>`<div class="panel monRow">
       <div style="display:flex;gap:10px;align-items:center">
         <div class="mon" style="width:40px;height:40px;background:${m.color}"></div>
         <div style="flex:1;min-width:0">
           <b>${esc(m.name)}</b> <span class="tag">${PERS[m.pers]}</span> <span class="tag t_${m.status}">${MON_STATUS[m.status]}</span>${m.id===S.racerId?' <span class="tag">출전</span>':''}<br>
-          <span class="small">${aptHtml(m)}</span>
+          ${careTag(m)} <span class="small">${aptHtml(m)}</span>
         </div>
       </div>
       <div class="small" style="margin-top:6px">${STATS.map(([k,l])=>`${l.slice(0,2)} ${fmt(m[k])}`).join(' · ')} <span class="dim">(합 ${sumStats(m)})</span></div>
       <div class="small dim">${m.rec.races}전 ${m.rec.wins}승 · 컨디션 ${COND[effCond(m)]} · 피로 ${fmt(m.fatigue)}${m.status==='edu'?` · 방침 ${POLICIES[m.policy]?.n||'-'}`:''}${m.status!=='grad'?` · 교육 ${fmt(eduTotal(m))}/${EDU_CAP*STATS.length}`:''}</div>
       <div class="btns" style="margin-top:6px">
-        ${m.status==='edu' ? `<button data-shelter="${m.id}">쉼터로 보내기</button>` : ''}
-        ${m.status==='shelter' ? `<button class="primary" data-edu="${m.id}" ${e?'disabled':''}>교육 시작</button>${e?'<span class="dim small" style="align-self:center">다른 아이가 교육 중</span>':''}` : ''}
+        ${m.status==='edu' ? `<button data-wait="${m.id}">대기로 돌리기</button>` : ''}
+        ${m.status==='wait' ? `<button class="primary" data-edu="${m.id}" ${e?'disabled':''}>교육 시작</button>${e?'<span class="dim small" style="align-self:center">다른 아이가 교육 중</span>':''}` : ''}
       </div>
-    </div>`).join('')}`;
+    </div>`).join('')}
+    ${S.hall.length ? `<div class="panel" style="margin-top:8px">
+      <h2>🏛️ 명예의 전당 <span class="dim small">원작으로 내보낸 아이들</span></h2>
+      ${S.hall.map(h=>`<div class="small" style="display:flex;gap:8px;align-items:center;margin-top:4px">
+        <span class="sq" style="background:${h.color}"></span><b>${esc(h.name)}</b>
+        <span class="dim">${STAGES[h.stage]} · ${h.rec.races}전 ${h.rec.wins}승 · 능력치 합 ${h.sum}</span></div>`).join('')}
+    </div>` : ''}`;
   bindGo();
-  document.getElementById('hatchBtn').onclick = hatchEgg;
   document.querySelectorAll('[data-edu]').forEach(b => b.onclick = () => { if (eduMon()) return; openPolicy(monById(+b.dataset.edu)); });
-  document.querySelectorAll('[data-shelter]').forEach(b => b.onclick = () => {
-    const m = monById(+b.dataset.shelter);
+  document.querySelectorAll('[data-wait]').forEach(b => b.onclick = () => {
+    const m = monById(+b.dataset.wait);
     const root = document.getElementById('modalRoot');
-    root.innerHTML = `<div id="modal"><div class="panel"><h2>${esc(m.name)}${J(m.name,'을','를').slice(m.name.length)} 쉼터로 보낼까요?</h2>
+    root.innerHTML = `<div id="modal"><div class="panel"><h2>${J(esc(m.name),'을','를')} 대기로 돌릴까요?</h2>
       <div class="small">교육이 멈추고 오늘 일정과 교육방침이 지워져요. 교육으로 오른 능력치는 그대로 남아요.</div>
-      <div style="margin-top:12px;text-align:right;display:flex;gap:8px;justify-content:flex-end"><button id="shNo">취소</button><button class="primary" id="shYes">보내기</button></div></div></div>`;
+      <div style="margin-top:12px;text-align:right;display:flex;gap:8px;justify-content:flex-end"><button id="shNo">취소</button><button class="primary" id="shYes">돌리기</button></div></div></div>`;
     document.getElementById('shNo').onclick = () => root.innerHTML = '';
-    document.getElementById('shYes').onclick = () => { tickIdle(); m.status = 'shelter'; m.policy = null; m.sched = null; m.auto = null; m.buff = 0; root.innerHTML = ''; save(); renderStable(); };
+    document.getElementById('shYes').onclick = () => { tickIdle(); m.status = 'wait'; m.policy = null; m.sched = null; m.auto = null; m.buff = 0; root.innerHTML = ''; save(); renderStable(); };
   });
 }
 
@@ -1130,7 +1149,9 @@ function showDebug(){
   const d = document.createElement('div'); d.id = 'debugBox'; d.className = 'panel';
   d.innerHTML = `<div class="btns" style="flex-direction:column">
     <button data-skip="10">+10분</button><button data-skip="60">+1시간</button><button data-skip="360">+6시간</button><button data-skip="1440">+24시간</button>
-    <button id="evNow">이벤트 지금</button><button id="eggAdd">알 +1</button>
+    <button id="evNow">이벤트 지금</button>
+    <div class="dim small" style="margin-top:4px">돌보기 대역</div>
+    <button id="careAdd">쉼터에 아이 +1</button><button id="careGrow">키우는 아이 성장</button><button id="careExp">키우는 아이 내보내기</button>
     <button id="forceLeague">리그 지금 열기</button><button id="resetBtn">초기화</button></div>`;
   document.getElementById('stage').appendChild(d);
   d.querySelectorAll('[data-skip]').forEach(b => b.onclick = () => {
@@ -1138,9 +1159,18 @@ function showDebug(){
     const r = tickIdle(); save(); render(); showAwayReport(r);
   });
   d.querySelector('#evNow').onclick = () => { EV.next = 0; EV.cur = null; EV.msg = null; drawEvent(); };
-  d.querySelector('#eggAdd').onclick = () => { S.eggs++; save(); render(); };
+  d.querySelector('#careAdd').onclick = () => { const p = careNew('shelter', Math.floor(rnd(0,3))); syncCare(); save(); render(); showModal(`<h2>쉼터에 ${esc(p.name)}${J(p.name,'이','가').slice(p.name.length)} 들어왔어요</h2><div class="small">마구간에서 교육할 수 있어요.</div>`); };
+  d.querySelector('#careGrow').onclick = () => { const p = S.care.pets.find(x=>x.where==='raising'); if (!p) return; p.stage = Math.min(2, p.stage+1); save(); render(); showModal(`<h2>${esc(p.name)} → ${STAGES[p.stage]}</h2><div class="small">돌보기 단계는 교육에 영향을 주지 않아요.</div>`); };
+  d.querySelector('#careExp').onclick = () => {
+    const p = S.care.pets.find(x=>x.where==='raising'); if (!p) return;
+    const m = careExport(p);
+    const n = careNew('raising', 0); syncCare(); save(); render();
+    showModal(`<h2>🛫 ${esc(p.name)}${J(p.name,'을','를').slice(p.name.length)} 원작으로 내보냈어요</h2>
+      <div class="small">${m ? `경마에서도 빠지고 명예의 전당에 기록이 남아요. (${m.rec.races}전 ${m.rec.wins}승)` : ''}<br>(내보내기 보너스는 3단계에서 만들어요)</div>
+      <div class="small" style="margin-top:6px">돌보기에서 새 아이 <b>${esc(n.name)}</b>${J(n.name,'을','를').slice(n.name.length)} 키우기 시작했어요.</div>`);
+  };
   d.querySelector('#forceLeague').onclick = () => { const li = leagueInfo(); S.forceLeague = li.id; delete S.leagueDone[li.id]; save(); render(); };
-  d.querySelector('#resetBtn').onclick = () => { if (confirm('저장 데이터를 지우고 처음부터 시작할까요?')) { try { localStorage.removeItem(SAVE_KEY); } catch(e){} S=null; cands=null; draft=null; d.remove(); render(); } };
+  d.querySelector('#resetBtn').onclick = () => { if (confirm('저장 데이터를 지우고 처음부터 시작할까요?')) { try { localStorage.removeItem(SAVE_KEY); } catch(e){} S=null; candSel=0; draft=null; d.remove(); render(); } };
 }
 
 // ================= 경주 전: 작전 선택 =================
@@ -1739,8 +1769,6 @@ function showResult(R, cheers){
   S.rec.races++; if (place===1) S.rec.wins++; if (place<=3) S.rec.top3++;
   mon.rec.races++; if (place===1) mon.rec.wins++; if (place<=3) mon.rec.top3++;
   if (R.isLeague && place===1) S.rec.trophies++;
-  const egg = R.isLeague && place <= 3;
-  if (egg) S.eggs++;
   const oldCond = mon.cond, oldFat = mon.fatigue;
   mon.fatigue = Math.min(100, mon.fatigue + 10);
   const roll = Math.random();
@@ -1768,7 +1796,6 @@ function showResult(R, cheers){
           <div style="margin-top:12px">+${gold}G · 승급 포인트 +${pts}</div>
           <div class="small" style="margin-top:4px">${Object.entries(statGain).map(([k,g])=>`${STAT_NAME[k]} +${g.toFixed(1)}`).join(' · ')}</div>
           <div class="small" style="margin-top:4px">컨디션 ${COND[oldCond]} → <b>${COND[mon.cond]}</b> · 피로 ${fmt(oldFat)} → ${fmt(mon.fatigue)}</div>
-          ${egg ? `<div style="margin-top:10px" class="acc">🥚 알을 받았어요! 마구간에서 부화할 수 있어요.</div>` : ''}
           ${promo ? `<div style="margin-top:10px" class="acc">${promo}</div>` : ''}
         </div>
         <div class="panel">
