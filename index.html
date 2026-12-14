@@ -211,10 +211,18 @@
 </head>
 <body>
 <div id="stage">
-  <div id="app"></div>
+  <div id="app"><div id="bootMsg" style="padding:40px 24px;color:#c8ccd6;font:16px/1.6 sans-serif;text-align:center">
+    게임을 불러오는 중…<br><br><span style="font-size:13px;color:#9097a6">이 글자가 계속 보이면 지금 여는 곳에서 스크립트가 꺼져 있는 거예요.<br>파일을 기기에 저장한 뒤 크롬이나 사파리로 열어 주세요.</span></div></div>
   <div id="modalRoot"></div>
 </div>
 <script>
+// 실행 중 오류가 나면 화면에 표시 (어디서 막혔는지 알 수 있게)
+window.addEventListener('error', e => {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#5a1d1d;color:#fff;font:13px/1.5 monospace;padding:10px;white-space:pre-wrap';
+  d.textContent = '오류: ' + (e.message || e.error) + (e.lineno ? ` (줄 ${e.lineno})` : '');
+  document.body.appendChild(d);
+});
 // ================= 상수 =================
 const SAVE_KEY = 'monster_racing_proto_v1';
 const STATS = [['spd','스피드','#4da3ff'],['sta','스태미나','#5fd38d'],['pow','파워','#ff9f43'],['gut','근성','#ff6b9d'],['wis','판단력','#b08cff']];
