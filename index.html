@@ -81,6 +81,8 @@
   .raceBtns { display:flex; gap:6px; padding:0 10px; }
   .raceBtns button { flex:1; padding:10px 4px; }
   .raceBtns button.primary { flex:2; }
+  .raceBtns button.boostGo { background:#ffcc4d; border-color:#fff; animation:boostPulse 0.5s ease-in-out infinite alternate; }
+  @keyframes boostPulse { from { transform:scale(1); box-shadow:0 0 0 #ffcc4d00; } to { transform:scale(1.06); box-shadow:0 0 14px #ffcc4d; } }
   #annLog .who { display:inline-block; width:42px; font-size:12px; font-weight:bold; color:#6fa8ff; }
   #annLog .who.h { color:#ff9fc4; }
   @keyframes feedIn { from { transform:translateY(12px); opacity:0; } to { transform:none; opacity:1; } }
@@ -532,6 +534,8 @@ function rankField(R){
 // 능력치별 영향력 (밸런스 조정용)
 // 판단력은 스퍼트 실수·진로 막힘·힘 아끼기(eco)·막판 코스 선택(WIS_K)에 쓰임
 let SPD_K = 0.0033, GUT_K = 0.0003, POW_K = 0.00018, WIS_K = 0.00015, WIS_ERR = 1.2, WIS_ECO = 0.7;
+// 응원 부스트: 응원 CHEER_FULL번으로 게이지가 차면, 막판(BOOST_FROM 이후)에 한 번 BOOST_SEC초 동안 목표 속도 +BOOST_MUL
+let CHEER_FULL = 15, BOOST_FROM = 0.6, BOOST_SEC = 3, BOOST_MUL = 0.04;
 function initSim(R){
   const avgWis = R.field.reduce((a,m)=>a+m.wis,0)/R.field.length;
   const runners = R.field.map(m => {
@@ -587,9 +591,12 @@ function stepSim(R, dt){
     } else if (ph > 0.6 && r.gapAhead < 1.5 && r.blockCd <= 0 && Math.random() < r.pBlock*dt){
       r.blockT = rnd(1, 2.5); R.events.push({type:'block', r});
     }
+    // 응원 부스트 (가속도 빨라서 바로 체감됨)
+    const boosting = r.boost > 0;
+    if (boosting){ r.boost -= dt; target *= 1 + BOOST_MUL; }
     r.nt -= dt; if (r.nt <= 0){ r.nt = rnd(0.8,1.6); r.noise = randn()*0.03; }
     target *= 1 + r.noise + (r.draft ? 0.025 : 0);
-    const acc = 1.2 + m.pow*0.006;
+    const acc = (1.2 + m.pow*0.006) * (boosting ? 2 : 1);
     if (r.v < target) r.v = Math.min(target, r.v + acc*dt); else r.v = Math.max(target, r.v - 2.5*dt);
     const dx = r.v * dt;
     r.pos += dx;
@@ -1437,8 +1444,40 @@ function startRaceView(R){
   document.getElementById('spd1').onclick = () => setSpd(1,'spd1');
   document.getElementById('spd2').onclick = () => setSpd(2,'spd2');
   document.getElementById('spd4').onclick = () => setSpd(4,'spd4');
-  document.getElementById('cheerBtn').onclick = () => { cheers++; shout(pick([`${me.m.name} 힘내!!!`, `가라 ${me.m.name}!!`, `${me.m.name} 최고!!`, '할 수 있어!!']), true);
-    for (let i=0;i<3;i++) hearts.push({x:rnd(-10,10), y:0, vy:rnd(40,70), vx:rnd(-15,15), life:1.2}); };
+  // 응원 게이지: CHEER_FULL번 누르면 가득 → 막판에 한 번 '★ 부스트!'
+  const cheerBtn = document.getElementById('cheerBtn');
+  let gauge = 0, cheerState = '';
+  const racing = () => pre >= TITLE_SEC + GATE_SEC && !me.done;
+  const boostReady = () => gauge >= CHEER_FULL && !R.boosted;
+  const boostOpen = () => boostReady() && racing() && me.pos / R.D >= BOOST_FROM;
+  function updCheer(){
+    const state = R.boosted ? 'used' : boostOpen() ? 'go' : boostReady() ? 'wait' : 'fill' + gauge;
+    if (state === cheerState) return; cheerState = state;
+    cheerBtn.classList.toggle('boostGo', state === 'go');
+    if (state === 'go') { cheerBtn.textContent = '★ 부스트!'; cheerBtn.style.background = ''; }
+    else if (state === 'wait') { cheerBtn.textContent = '★ 부스트 준비'; cheerBtn.style.background = '#e0ad3e'; }
+    else if (state === 'used') { cheerBtn.textContent = '♥ 응원'; cheerBtn.style.background = ''; }
+    else { cheerBtn.textContent = `♥ 응원 ${gauge}/${CHEER_FULL}`;
+      const f = gauge / CHEER_FULL * 100;
+      cheerBtn.style.background = `linear-gradient(90deg, #e0ad3e ${f}%, #7a5a1a ${f}%)`; }
+  }
+  function fireBoost(){
+    R.boosted = true; me.boost = BOOST_SEC;
+    shout(`${me.m.name} 가라아아아!!!`, true);
+    for (let i=0;i<12;i++) hearts.push({x:rnd(-20,20), y:0, vy:rnd(50,110), vx:rnd(-40,40), life:1.6});
+    lastCut = ann.real; cutSeen.set(me, ann.real); closeup = { r:me, t:0, label:'응원 부스트!' };
+    ann.say(pick([`관중의 응원을 등에 업고 ${me.m.name}, 한 단계 더 가속합니다!`, `${me.m.name}, 응원에 힘입어 다리가 다시 살아납니다!`]), 3, '중계');
+    updCheer();
+  }
+  cheerBtn.onclick = () => {
+    if (me.done) return;
+    if (boostOpen()) return fireBoost();
+    cheers++; if (racing()) gauge = Math.min(CHEER_FULL, gauge + 1);
+    shout(pick([`${me.m.name} 힘내!!!`, `가라 ${me.m.name}!!`, `${me.m.name} 최고!!`, '할 수 있어!!']), true);
+    for (let i=0;i<3;i++) hearts.push({x:rnd(-10,10), y:0, vy:rnd(40,70), vx:rnd(-15,15), life:1.2});
+    updCheer();
+  };
+  updCheer();
   document.getElementById('skipBtn').onclick = () => finish(0);
 
   let ended = false;
@@ -1472,6 +1511,7 @@ function startRaceView(R){
         while (crowdAcc >= 1){ crowdAcc--; shout(crowdLine(st, frac)); }
       }
     }
+    updCheer();
     crowd.forEach(c => { c.x -= c.v * fdt; }); crowd = crowd.filter(c => c.x > -400);
     hearts.forEach(h => { h.y += h.vy*fdt; h.x += h.vx*fdt; h.life -= fdt; }); hearts = hearts.filter(h=>h.life>0);
     if (closeup){ closeup.t += fdt; if (closeup.t > CUT_SEC) closeup = null; }
@@ -1603,6 +1643,10 @@ function startRaceView(R){
       else if (x > W + sz){ ctx.fillStyle = r.m.color; ctx.textAlign = 'right'; ctx.fillText(`${Math.round(r.pos - camX - VIEW_M)}m ▶`, W-4, y+4); }
       else {
         const bob = r.done || R.t < r.delay ? 0 : Math.sin(R.t*14 + i) * 2;
+        if (r.boost > 0){ // 부스트 중: 뒤로 흐르는 속도선
+          ctx.fillStyle = '#ffcc4dcc';
+          for (let k=0;k<4;k++){ const ly = y - sz/2 + 3 + k*(sz-6)/3 + bob, len = 14 + ((R.t*60 + k*7) % 16); ctx.fillRect(x - sz - 4 - len, ly, len, 2); }
+        }
         ctx.fillStyle = r.m.color; ctx.fillRect(x - sz, y - sz/2 + bob, sz, sz);
         if (r.m.isMe){ ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(x - sz, y - sz/2 + bob, sz, sz); ctx.lineWidth = 1; }
         if (r.blockT > 0){ ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 2; ctx.strokeRect(x - sz - 3, y - sz/2 - 3 + bob, sz+6, sz+6); ctx.lineWidth = 1; }
@@ -1941,7 +1985,7 @@ function showResult(R, cheers){
         <div class="panel" style="text-align:center">
           <div class="mon" style="background:${me.m.color};margin:0 auto 10px;width:90px;height:90px"></div>
           <div style="font-size:26px;font-weight:bold" class="${place===1?'acc':''}">${headline}</div>
-          <div class="dim">${esc(me.m.name)} · ${me.m.pop}번 인기 → ${place}착 · 응원 ${cheers}번</div>
+          <div class="dim">${esc(me.m.name)} · ${me.m.pop}번 인기 → ${place}착 · 응원 ${cheers}번${R.boosted ? " · 부스트!" : ""}</div>
           <div style="margin-top:12px">+${gold}G · 승급 포인트 +${pts}</div>
           <div class="small" style="margin-top:4px">${Object.entries(statGain).map(([k,g])=>`${STAT_NAME[k]} +${g.toFixed(1)}`).join(' · ')}</div>
           <div class="small" style="margin-top:4px">컨디션 ${COND[oldCond]} → <b>${COND[mon.cond]}</b> · 피로 ${fmt(oldFat)} → ${fmt(mon.fatigue)}</div>
