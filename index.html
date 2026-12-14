@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>몬스터 경마 프로토타입</title>
+<title>몬스터 경주 프로토타입</title>
 <style>
   :root { --bg:#14161c; --panel:#1e222b; --line:#2e3340; --text:#e8e8ec; --dim:#9097a6; --acc:#ffcc4d; --good:#5fd38d; --bad:#ff6b6b; }
   * { box-sizing:border-box; }
@@ -375,7 +375,7 @@ function migrate(){
   if (!S.stable) return;
   for (const m of S.stable) if (!m.pers) m.pers = pick(Object.keys(PERS));
   if (!S.care){
-    // v2(경마 쪽 알 부화) → v3(돌보기 게임의 아이들을 데려옴). 지금 있는 아이들은 돌보기 쪽에도 있는 것으로 침
+    // v2(경주 쪽 알 부화) → v3(돌보기 게임의 아이들을 데려옴). 지금 있는 아이들은 돌보기 쪽에도 있는 것으로 침
     S.care = { pets:[], nextCid:1 }; S.hall = S.hall || [];
     for (const m of S.stable){
       if (m.status === 'shelter') m.status = 'wait';
@@ -401,11 +401,11 @@ function careNew(where, stage){
 }
 function careOf(m){ return S.care.pets.find(p=>p.cid===m.cid); }
 function syncCare(){
-  // 처음 보는 아이는 경마 능력치를 새로 뽑아 마구간에 들임
+  // 처음 보는 아이는 경주 능력치를 새로 뽑아 마구간에 들임
   for (const p of S.care.pets) if (!S.stable.some(m=>m.cid===p.cid))
     newMon({ name:p.name, color:p.color, ...genStats(Math.round(rnd(270, 330)), pick(STATS)[0]), cid:p.cid }, 'wait');
 }
-// 기존 게임에서 원작으로 내보내면 경마에서도 빠지고 명예의 전당에 기록만 남는다
+// 기존 게임에서 원작으로 내보내면 경주에서도 빠지고 명예의 전당에 기록만 남는다
 function careExport(p){
   tickIdle();
   S.care.pets = S.care.pets.filter(x=>x!==p);
@@ -658,7 +658,7 @@ function newGame(){
 }
 function render(){
   document.getElementById('pickBar')?.remove();
-  // 첫 접속: 돌보기(기존 게임) 화면에서 시작 → '경마장' 버튼 → 교육할 아이 고르기
+  // 첫 접속: 돌보기(기존 게임) 화면에서 시작 → '경주장' 버튼 → 교육할 아이 고르기
   if (!S){ newGame(); screen = 'care'; }
   if (!S.started && screen !== 'pick') screen = 'care';
   document.getElementById('app').classList.toggle('careFull', screen === 'care');
@@ -680,7 +680,7 @@ function actLabel(key){ const a = ACTS[key]; return `${a.e} ${a.n}`; }
 
 // ================= 화면: 처음 교육할 아이 고르기 =================
 function careTag(m){ const p = careOf(m); return p ? `<span class="tag t_care">${CARE_WHERE[p.where]} · ${STAGES[p.stage]}</span>` : ''; }
-// 캐릭터 카드: 돌보기 쪽 기본(이름 · 결혼 배지 · 이미지 · 성장 게이지) 위에 경마 배지를 얹음
+// 캐릭터 카드: 돌보기 쪽 기본(이름 · 결혼 배지 · 이미지 · 성장 게이지) 위에 경주 배지를 얹음
 //  - 카드 우상단: 추천(잠재력)   - 이미지 좌상단: 교육 중   - 이미지 우하단: 교육 횟수
 const potential = m => Math.round(STATS.reduce((a,[k])=>a+(m.base?.[k] ?? m[k]),0));
 function recIds(){
@@ -771,7 +771,7 @@ function openPolicy(m, onDone){
 // ================= 화면: 홈 =================
 function renderHome(){
   const m = eduMon(), c = CLASSES[S.cls];
-  const top = `<h1>🏁 몬스터 경마 <span class="dim small">프로토타입</span></h1>`;
+  const top = `<h1>🏁 몬스터 경주 <span class="dim small">프로토타입</span></h1>`;
   const btns = `<div class="homeBtns">
       <button class="huge" data-go="train">💪 교육</button>
       <button class="huge" data-go="stable">🔄 교체</button>
@@ -936,7 +936,7 @@ function careAct(p, k){
     p.gp = (p.gp||0) + 1;
     if (p.gp >= GROW_NEED[p.stage]){
       p.gp = 0; p.stage++; save(); renderCare();
-      showModal(`<h2>🎉 ${J(esc(p.name),'이','가')} ${STAGES[p.stage]}${p.stage===2?'가':'이'} 되었어요!</h2><div class="small">돌보기 단계는 경마 교육에 영향을 주지 않아요.${p.stage===2?'<br>메뉴(☰)에서 원작으로 내보낼 수 있어요.':''}</div>`);
+      showModal(`<h2>🎉 ${J(esc(p.name),'이','가')} ${STAGES[p.stage]}${p.stage===2?'가':'이'} 되었어요!</h2><div class="small">돌보기 단계는 경주 교육에 영향을 주지 않아요.${p.stage===2?'<br>메뉴(☰)에서 원작으로 내보낼 수 있어요.':''}</div>`);
       return;
     }
   }
@@ -944,7 +944,7 @@ function careAct(p, k){
 }
 function careHatch(){
   const n = careNew('raising', 0); n.nt = now(); syncCare(); save(); renderCare();
-  showModal(`<h2>🥚 알이 깨어났어요!</h2><div class="small"><b>${esc(n.name)}</b>${J(n.name,'을','를').slice(n.name.length)} 키우기 시작했어요. 경마 마구간에도 나타나요.</div>`);
+  showModal(`<h2>🥚 알이 깨어났어요!</h2><div class="small"><b>${esc(n.name)}</b>${J(n.name,'을','를').slice(n.name.length)} 키우기 시작했어요. 경주 마구간에도 나타나요.</div>`);
 }
 // 1초마다: 만족도 게이지, 돌아다니기
 function careLive(){
