@@ -210,9 +210,13 @@
 </style>
 </head>
 <body>
+<!-- 스크립트가 안 도는 곳(아이폰 파일 앱 미리보기 등)에서만 남는 안내. 게임이 시작되면 지움 -->
+<div id="bootMsg" style="position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;background:#14161c;color:#fff;font:bold 22px/1.6 sans-serif;text-align:center">
+  게임을 불러오는 중…
+  <div style="margin-top:20px;font-size:17px;font-weight:normal;color:#c8ccd6">이 글자가 계속 보이면 지금 여는 곳에서는 게임을 실행할 수 없어요.<br>(아이폰 파일 앱 미리보기 등)<br><br>사파리에서 tito-tito.github.io/monster-racing 으로 열어 주세요.</div>
+</div>
 <div id="stage">
-  <div id="app"><div id="bootMsg" style="padding:40px 24px;color:#c8ccd6;font:16px/1.6 sans-serif;text-align:center">
-    게임을 불러오는 중…<br><br><span style="font-size:13px;color:#9097a6">이 글자가 계속 보이면 지금 여는 곳에서 스크립트가 꺼져 있는 거예요.<br>파일을 기기에 저장한 뒤 크롬이나 사파리로 열어 주세요.</span></div></div>
+  <div id="app"></div>
   <div id="modalRoot"></div>
 </div>
 <script>
@@ -2028,6 +2032,7 @@ function fitStage(){
   st.style.transform = `translate(${(innerWidth - STAGE_W*s)/2}px, ${(innerHeight - STAGE_H*s)/2}px) scale(${s})`;
 }
 fitStage();
+document.getElementById('bootMsg')?.remove();
 addEventListener('resize', fitStage);
 
 // ================= 시작 =================
